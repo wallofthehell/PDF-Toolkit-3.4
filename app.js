@@ -416,8 +416,14 @@ async function handleMergeFiles(files) {
     // HWP 파일이 섞여 있으면 HWP 서버를 미리 깨움
     const hasHwp = Array.from(files).some(f => isHwpFile(f));
     if (hasHwp && window.wakeHwpServer) {
-        updateLoading('HWP 변환 서버 준비 중...', 0);
-        await window.wakeHwpServer();
+        updateLoading('HWP 변환 서버 시작 중... (최대 10초 대기)', 0);
+        const serverReady = await window.wakeHwpServer();
+        if (!serverReady) {
+            hideLoading();
+            showToast('HWP 변환 서버를 시작할 수 없습니다. HWP 변환 탭에서 서버 상태를 확인해주세요.', 'error');
+            return;
+        }
+        showToast('HWP 변환 서버 준비 완료!', 'success');
     }
 
     for (let i = 0; i < files.length; i++) {
@@ -2913,7 +2919,7 @@ console.log('PDF Toolkit initialized.');
 
     async function wakeServer() {
         const alive = await checkServerStatus();
-        if (alive) return;
+        if (alive) return true;
 
         setServerBadge(false, '서버 연결 중...');
         // Custom Protocol 호출로 숨겨진 백엔드 자동 가동 시도
@@ -2925,19 +2931,23 @@ console.log('PDF Toolkit initialized.');
             setTimeout(() => iframe.remove(), 2000);
         } catch(e) {}
 
-        // 최대 5회 주기적 확인 (1초 간격)
-        let tries = 0;
-        const interval = setInterval(async () => {
-            tries++;
-            const ok = await checkServerStatus();
-            if (ok) {
-                clearInterval(interval);
-                showToast('🎉 한글 백그라운드 변환 서버가 준비되었습니다!', 'success');
-            } else if (tries >= 5) {
-                clearInterval(interval);
-                setServerBadge(false, '변환서버 OFF (클릭/안내)');
-            }
-        }, 1000);
+        // 최대 10회 주기적 확인 (1초 간격) — Promise로 감싸서 await 가능
+        return new Promise((resolve) => {
+            let tries = 0;
+            const interval = setInterval(async () => {
+                tries++;
+                const ok = await checkServerStatus();
+                if (ok) {
+                    clearInterval(interval);
+                    showToast('🎉 한글 백그라운드 변환 서버가 준비되었습니다!', 'success');
+                    resolve(true);
+                } else if (tries >= 10) {
+                    clearInterval(interval);
+                    setServerBadge(false, '변환서버 OFF (클릭/안내)');
+                    resolve(false);
+                }
+            }, 1000);
+        });
     }
 
     function shutdownServer() {
