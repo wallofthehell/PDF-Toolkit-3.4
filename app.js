@@ -174,8 +174,8 @@ function switchTab(tab) {
     $$('.tab-btn').forEach(b => b.classList.remove('active'));
     $$('.tab-content').forEach(s => s.classList.remove('active'));
 
-    // HWP 탭 이탈 시 백그라운드 서버 자동 종료 (file:// 모드일 때만 종료하여 http:로 직접 접속한 유저의 에셋 끊김 방지)
-    if (prevTab === 'hwp' && tab !== 'hwp' && window.shutdownHwpServer) {
+    // HWP 탭 또는 merge 탭 이탈 시 백그라운드 서버 자동 종료 (file:// 모드일 때만)
+    if ((prevTab === 'hwp' || prevTab === 'merge') && tab !== 'hwp' && tab !== 'merge' && window.shutdownHwpServer) {
         if (window.location.protocol === 'file:') {
             window.shutdownHwpServer();
         }
@@ -221,8 +221,73 @@ function isImageFile(file) {
     return SUPPORTED_IMAGE_TYPES.includes(file.type);
 }
 
+function isHwpFile(file) {
+    const n = file.name.toLowerCase();
+    return n.endsWith('.hwp') || n.endsWith('.hwpx');
+}
+
 function isSupportedFile(file) {
-    return SUPPORTED_TYPES.includes(file.type);
+    return SUPPORTED_TYPES.includes(file.type) || isHwpFile(file);
+}
+
+// EXIF orientation 태그를 JPEG ArrayBuffer에서 추출 (경량 파서)
+function getExifOrientation(arrayBuffer) {
+    const view = new DataView(arrayBuffer);
+    if (view.getUint16(0, false) !== 0xFFD8) return 1; // Not JPEG
+    let offset = 2;
+    while (offset < view.byteLength - 2) {
+        const marker = view.getUint16(offset, false);
+        offset += 2;
+        if (marker === 0xFFE1) { // APP1 (EXIF)
+            const length = view.getUint16(offset, false);
+            const exifOffset = offset + 2;
+            // Check 'Exif\0\0'
+            if (view.getUint32(exifOffset, false) !== 0x45786966) return 1;
+            const tiffOffset = exifOffset + 6;
+            const littleEndian = view.getUint16(tiffOffset, false) === 0x4949;
+            const ifdOffset = tiffOffset + view.getUint32(tiffOffset + 4, littleEndian);
+            const entries = view.getUint16(ifdOffset, littleEndian);
+            for (let i = 0; i < entries; i++) {
+                const entryOffset = ifdOffset + 2 + i * 12;
+                if (entryOffset + 12 > view.byteLength) break;
+                if (view.getUint16(entryOffset, littleEndian) === 0x0112) { // Orientation tag
+                    return view.getUint16(entryOffset + 8, littleEndian);
+                }
+            }
+            return 1;
+        } else if ((marker & 0xFF00) === 0xFF00) {
+            offset += view.getUint16(offset, false);
+        } else {
+            break;
+        }
+    }
+    return 1;
+}
+
+// EXIF orientation에 따라 이미지를 보정하여 canvas로 반환
+function applyExifOrientation(img, orientation) {
+    if (orientation <= 1 || orientation > 8) return { img, width: img.width, height: img.height, wasRotated: false };
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const w = img.width, h = img.height;
+    // orientations 5-8은 가로/세로가 바뀜
+    if (orientation >= 5) { canvas.width = h; canvas.height = w; }
+    else { canvas.width = w; canvas.height = h; }
+    // Transform matrix for each orientation
+    switch (orientation) {
+        case 2: ctx.transform(-1, 0, 0, 1, w, 0); break;
+        case 3: ctx.transform(-1, 0, 0, -1, w, h); break;
+        case 4: ctx.transform(1, 0, 0, -1, 0, h); break;
+        case 5: ctx.transform(0, 1, 1, 0, 0, 0); break;
+        case 6: ctx.transform(0, 1, -1, 0, h, 0); break;
+        case 7: ctx.transform(0, -1, -1, 0, h, w); break;
+        case 8: ctx.transform(0, -1, 1, 0, 0, w); break;
+    }
+    ctx.drawImage(img, 0, 0);
+    // 보정된 canvas를 Image로 변환하여 반환
+    const correctedImg = new Image();
+    correctedImg.src = canvas.toDataURL('image/png');
+    return { canvas, width: canvas.width, height: canvas.height, wasRotated: true };
 }
 
 function setupDropZone(dropZone, fileInput, handler, acceptImages = false) {
@@ -347,26 +412,101 @@ function renderImagePreview(img, rotation = 0, maxSize = 800) {
 
 async function handleMergeFiles(files) {
     showLoading('파일을 읽는 중...');
+
+    // HWP 파일이 섞여 있으면 HWP 서버를 미리 깨움
+    const hasHwp = Array.from(files).some(f => isHwpFile(f));
+    if (hasHwp && window.wakeHwpServer) {
+        updateLoading('HWP 변환 서버 준비 중...', 0);
+        await window.wakeHwpServer();
+    }
+
     for (let i = 0; i < files.length; i++) {
         const file = files[i];
         try {
             updateLoading(`${file.name} 로드 중...`, ((i + 1) / files.length) * 50);
-            const arrayBuffer = await file.arrayBuffer();
 
-            if (isImageFile(file)) {
-                // Handle image file
-                const img = await loadImage(arrayBuffer, file.type);
+            if (isHwpFile(file)) {
+                // ===== HWP/HWPX → PDF 변환 후 처리 =====
+                updateLoading(`${file.name} HWP→PDF 변환 중...`, ((i + 1) / files.length) * 50);
+                const hwpBuffer = await file.arrayBuffer();
+                const res = await fetch('http://localhost:8080/api/convert-hwp', {
+                    method: 'POST',
+                    headers: { 'X-File-Name': encodeURIComponent(file.name) },
+                    body: hwpBuffer
+                });
+                if (!res.ok) throw new Error(`HWP 변환 서버 에러: ${res.status}`);
+                const pdfArrayBuffer = await res.arrayBuffer();
+
+                // 변환된 PDF를 일반 PDF처럼 처리
+                const pdfDoc = await pdfjsLib.getDocument({ data: pdfArrayBuffer.slice(0) }).promise;
+                const fileId = ++fileIdCounter;
+                const pdfName = file.name.replace(/\.(hwp|hwpx)$/i, '.pdf');
+                const fileEntry = {
+                    id: fileId,
+                    name: pdfName,
+                    originalName: file.name,
+                    size: pdfArrayBuffer.byteLength,
+                    arrayBuffer: pdfArrayBuffer,
+                    pageCount: pdfDoc.numPages,
+                    type: 'pdf',
+                    convertedFrom: 'hwp',
+                };
+                state.merge.files.push(fileEntry);
+
+                for (let p = 0; p < pdfDoc.numPages; p++) {
+                    updateLoading(`${file.name} - 페이지 ${p + 1}/${pdfDoc.numPages}`, 50 + ((i * pdfDoc.numPages + p) / (files.length * pdfDoc.numPages)) * 50);
+                    const pdfPageObj = await pdfDoc.getPage(p + 1);
+                    const inherentRotation = pdfPageObj.rotate || 0;
+                    const thumbCanvas = await renderPageThumb(pdfDoc, p, inherentRotation);
+                    state.merge.pages.push({
+                        id: ++pageIdCounter,
+                        fileId,
+                        fileName: pdfName,
+                        pageIndex: p,
+                        rotation: inherentRotation,
+                        initialRotation: inherentRotation,
+                        thumbCanvas,
+                    });
+                }
+                pdfDoc.destroy();
+
+            } else if (isImageFile(file)) {
+                // ===== 이미지 처리 (EXIF 회전 보정 포함) =====
+                const arrayBuffer = await file.arrayBuffer();
+                let img = await loadImage(arrayBuffer, file.type);
+
+                // JPEG의 EXIF orientation 보정
+                let correctedArrayBuffer = arrayBuffer;
+                let correctedWidth = img.width;
+                let correctedHeight = img.height;
+                let correctedMimeType = file.type;
+
+                if (file.type === 'image/jpeg') {
+                    const orientation = getExifOrientation(arrayBuffer);
+                    if (orientation > 1) {
+                        const result = applyExifOrientation(img, orientation);
+                        // EXIF 보정된 이미지를 PNG로 변환하여 저장 (EXIF 정보 제거)
+                        const pngBlob = await new Promise(r => result.canvas.toBlob(r, 'image/png'));
+                        correctedArrayBuffer = await pngBlob.arrayBuffer();
+                        correctedWidth = result.width;
+                        correctedHeight = result.height;
+                        correctedMimeType = 'image/png';
+                        // 보정된 이미지로 다시 로드
+                        img = await loadImage(correctedArrayBuffer, 'image/png');
+                    }
+                }
+
                 const fileId = ++fileIdCounter;
                 const fileEntry = {
                     id: fileId,
                     name: file.name,
                     size: file.size,
-                    arrayBuffer: arrayBuffer,
+                    arrayBuffer: correctedArrayBuffer,
                     pageCount: 1,
                     type: 'image',
-                    mimeType: file.type,
-                    imgWidth: img.width,
-                    imgHeight: img.height,
+                    mimeType: correctedMimeType,
+                    imgWidth: correctedWidth,
+                    imgHeight: correctedHeight,
                 };
                 state.merge.files.push(fileEntry);
 
@@ -379,8 +519,10 @@ async function handleMergeFiles(files) {
                     rotation: 0,
                     thumbCanvas,
                 });
+
             } else {
-                // Handle PDF file
+                // ===== PDF 처리 =====
+                const arrayBuffer = await file.arrayBuffer();
                 const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
                 const fileId = ++fileIdCounter;
                 const fileEntry = {
@@ -2889,7 +3031,19 @@ console.log('PDF Toolkit initialized.');
         actionTitle:    $('#rdActionTitle'),
         actionDesc:     $('#rdActionDesc'),
         saveDpi:        $('#rdSaveDpi'),
-        saveBtn:        $('#rdSaveBtn')
+        saveBtn:        $('#rdSaveBtn'),
+        // LLM settings
+        ocrDetectBtn:   $('#rdOcrDetectBtn'),
+        llmToggle:      $('#rdLlmToggle'),
+        llmBody:        $('#rdLlmBody'),
+        llmUrl:         $('#rdLlmUrl'),
+        llmEndpoint:    $('#rdLlmEndpoint'),
+        llmModelSelect: $('#rdLlmModelSelect'),
+        llmModelCustom: $('#rdLlmModelCustom'),
+        llmApiKey:      $('#rdLlmApiKey'),
+        llmTestBtn:     $('#rdLlmTestBtn'),
+        llmSaveBtn:     $('#rdLlmSaveBtn'),
+        llmStatus:      $('#rdLlmStatus'),
     };
 
     // ---- Checksum Validators ----
@@ -3052,7 +3206,7 @@ console.log('PDF Toolkit initialized.');
             div.style.top    = `${mask.rect.y}px`;
             div.style.width  = `${mask.rect.w}px`;
             div.style.height = `${mask.rect.h}px`;
-            div.style.backgroundColor = rdState.maskColor === 'black' ? '#000' : '#fff';
+            div.style.backgroundColor = rdState.maskColor === 'black' ? 'rgba(0, 0, 0, 0.45)' : 'rgba(255, 255, 255, 0.5)';
             div.style.pointerEvents = 'auto';
             div.title = mask.label;
 
@@ -3172,6 +3326,8 @@ console.log('PDF Toolkit initialized.');
 
     rdDom.canvasInner.addEventListener('mousedown', e => {
         if (rdState.mode !== 'draw') return;
+        // 마스크 박스나 삭제 버튼 위에서는 드로잉 시작하지 않음
+        if (e.target.closest('.rd-mask-box, .rd-mask-delete')) return;
         const rect = rdDom.canvasInner.getBoundingClientRect();
         rdState.drawing = true;
         rdState.drawStart = { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -3339,6 +3495,256 @@ console.log('PDF Toolkit initialized.');
             showToast('저장 중 오류가 발생했습니다.', 'error');
             console.error('[Redact] flatten save error:', err);
         }
+    });
+
+    // ============== LLM Settings & OCR Integration ==============
+    const LLM_STORAGE_KEY = 'pdfToolkit_llmSettings';
+
+    // Load saved LLM settings from localStorage
+    function loadLlmSettings() {
+        try {
+            const saved = localStorage.getItem(LLM_STORAGE_KEY);
+            if (saved) {
+                const s = JSON.parse(saved);
+                if (s.url) rdDom.llmUrl.value = s.url;
+                if (s.endpoint) rdDom.llmEndpoint.value = s.endpoint;
+                if (s.apiKey) rdDom.llmApiKey.value = s.apiKey;
+                if (s.model) {
+                    // 기본 모델 목록에 있는지 확인
+                    const opts = Array.from(rdDom.llmModelSelect.options).map(o => o.value);
+                    if (opts.includes(s.model)) {
+                        rdDom.llmModelSelect.value = s.model;
+                    } else {
+                        rdDom.llmModelSelect.value = '__custom__';
+                        rdDom.llmModelCustom.value = s.model;
+                        rdDom.llmModelCustom.classList.remove('hidden');
+                        rdDom.llmModelCustom.style.display = '';
+                    }
+                }
+                if (s.apiKey) {
+                    rdDom.llmStatus.textContent = '설정 저장됨';
+                    rdDom.llmStatus.style.background = '#22c55e';
+                }
+            }
+        } catch (e) { console.warn('[LLM] loadSettings error:', e); }
+    }
+
+    function saveLlmSettings() {
+        const model = rdDom.llmModelSelect.value === '__custom__'
+            ? rdDom.llmModelCustom.value
+            : rdDom.llmModelSelect.value;
+        const settings = {
+            url: rdDom.llmUrl.value.trim(),
+            endpoint: rdDom.llmEndpoint.value.trim(),
+            model,
+            apiKey: rdDom.llmApiKey.value.trim(),
+        };
+        localStorage.setItem(LLM_STORAGE_KEY, JSON.stringify(settings));
+        rdDom.llmStatus.textContent = '설정 저장됨';
+        rdDom.llmStatus.style.background = '#22c55e';
+        showToast('LLM 설정이 저장되었습니다.', 'success');
+    }
+
+    function getLlmConfig() {
+        const model = rdDom.llmModelSelect.value === '__custom__'
+            ? rdDom.llmModelCustom.value
+            : rdDom.llmModelSelect.value;
+        return {
+            url: (rdDom.llmUrl.value.trim().replace(/\/+$/, '')) + rdDom.llmEndpoint.value.trim(),
+            model,
+            apiKey: rdDom.llmApiKey.value.trim(),
+        };
+    }
+
+    // Toggle LLM settings panel
+    rdDom.llmToggle.addEventListener('click', () => {
+        const body = rdDom.llmBody;
+        const isHidden = body.style.display === 'none';
+        body.style.display = isHidden ? 'flex' : 'none';
+        body.classList.toggle('hidden', !isHidden);
+        rdDom.llmToggle.querySelector('span:last-child').textContent = isHidden ? '▲ 접기' : '▼ 펼치기';
+    });
+
+    // Model select → custom input toggle
+    rdDom.llmModelSelect.addEventListener('change', () => {
+        const isCustom = rdDom.llmModelSelect.value === '__custom__';
+        rdDom.llmModelCustom.classList.toggle('hidden', !isCustom);
+        rdDom.llmModelCustom.style.display = isCustom ? '' : 'none';
+    });
+
+    // Save & Test buttons
+    rdDom.llmSaveBtn.addEventListener('click', saveLlmSettings);
+
+    rdDom.llmTestBtn.addEventListener('click', async () => {
+        const cfg = getLlmConfig();
+        if (!cfg.apiKey) { showToast('API 키를 입력하세요.', 'warning'); return; }
+        rdDom.llmStatus.textContent = '테스트 중...';
+        rdDom.llmStatus.style.background = '#eab308';
+        try {
+            const res = await fetch(cfg.url, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${cfg.apiKey}`,
+                    'Content-Type': 'application/json; charset=utf-8',
+                },
+                body: JSON.stringify({
+                    model: cfg.model,
+                    messages: [{ role: 'user', content: '테스트입니다. 짧게 응답하세요.' }],
+                    stream: false,
+                    max_model_len: 256,
+                }),
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (data.choices && data.choices[0]) {
+                    rdDom.llmStatus.textContent = '연결 성공 ✓';
+                    rdDom.llmStatus.style.background = '#22c55e';
+                    showToast('LLM 연결 성공!', 'success');
+                }
+            } else {
+                throw new Error(`HTTP ${res.status}`);
+            }
+        } catch (err) {
+            rdDom.llmStatus.textContent = '연결 실패';
+            rdDom.llmStatus.style.background = '#ef4444';
+            showToast(`LLM 연결 실패: ${err.message}`, 'error');
+        }
+    });
+
+    // Initialize settings on load
+    loadLlmSettings();
+
+    // ============== AI OCR Detection ==============
+    rdDom.ocrDetectBtn.addEventListener('click', async () => {
+        if (!rdState.pdfDoc) return;
+        const cfg = getLlmConfig();
+        if (!cfg.apiKey) {
+            showToast('LLM 설정에서 API 키를 입력하고 저장하세요.', 'warning');
+            // 자동으로 LLM 패널 펼치기
+            if (rdDom.llmBody.style.display === 'none') rdDom.llmToggle.click();
+            return;
+        }
+
+        const cats = Array.from(rdDom.categoryChecks).filter(c => c.checked).map(c => c.value);
+        if (!cats.length) { showToast('검출할 항목을 선택해주세요.', 'warning'); return; }
+
+        const activeRules = getRulesByGroups(cats);
+        showLoading('AI OCR로 개인정보 검출 중...');
+        let totalFound = 0;
+
+        try {
+            for (let p = 1; p <= rdState.numPages; p++) {
+                updateLoading(`페이지 ${p}/${rdState.numPages} OCR 분석 중...`, (p / rdState.numPages) * 100);
+
+                // 페이지를 이미지로 렌더링
+                const page = await rdState.pdfDoc.getPage(p);
+                const ocrScale = 2.0; // 고해상도로 OCR 정확도 향상
+                const viewport = page.getViewport({ scale: ocrScale });
+
+                const canvas = document.createElement('canvas');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                const ctx = canvas.getContext('2d');
+                await page.render({ canvasContext: ctx, viewport }).promise;
+
+                // Canvas → Base64 PNG
+                const base64 = canvas.toDataURL('image/png').split(',')[1];
+
+                // LLM API 호출 (멀티모달 이미지 분석)
+                const ocrPrompt = `이 이미지의 모든 텍스트를 정확히 추출해주세요. 표, 머리글, 바닥글, 수기 작성 내용 포함 모든 텍스트를 빠짐없이 추출하세요. 추출된 텍스트만 출력하고 다른 설명은 하지 마세요.`;
+
+                const res = await fetch(cfg.url, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${cfg.apiKey}`,
+                        'Content-Type': 'application/json; charset=utf-8',
+                    },
+                    body: JSON.stringify({
+                        model: cfg.model,
+                        messages: [{
+                            role: 'user',
+                            content: [
+                                { type: 'text', text: ocrPrompt },
+                                { type: 'image_url', image_url: { url: `data:image/png;base64,${base64}` } }
+                            ]
+                        }],
+                        stream: false,
+                        max_model_len: 131072,
+                    }),
+                });
+
+                if (!res.ok) {
+                    showToast(`페이지 ${p} OCR 실패: HTTP ${res.status}`, 'error');
+                    continue;
+                }
+
+                const data = await res.json();
+                const ocrText = data.choices?.[0]?.message?.content || '';
+
+                if (!ocrText.trim()) continue;
+
+                // OCR 텍스트에 정규식 적용
+                for (const rule of activeRules) {
+                    const regex = new RegExp(rule.regex.source, rule.regex.flags);
+                    let match;
+                    while ((match = regex.exec(ocrText)) !== null) {
+                        const matchedText = match[0];
+                        // 체크섬 검증이 필요한 경우
+                        if (rule.validate && !rule.validate(matchedText)) continue;
+
+                        totalFound++;
+                        // OCR에서 추출한 텍스트의 정확한 좌표를 모르므로 페이지 전체에 표시
+                        // 페이지의 PDF.js 텍스트 레이어에서 해당 텍스트를 찾아 좌표 매칭 시도
+                        let matched = false;
+
+                        try {
+                            const textContent = await page.getTextContent();
+                            const items = textContent.items;
+                            const displayViewport = page.getViewport({ scale: rdState.renderScale });
+
+                            for (const item of items) {
+                                if (item.str && item.str.includes(matchedText.replace(/[-\s]/g, '').substring(0, 4))) {
+                                    const tx = pdfjsLib.Util.transform(displayViewport.transform, item.transform);
+                                    const x = tx[4];
+                                    const y = tx[5] - item.height;
+                                    const w = item.width;
+                                    const h = item.height;
+
+                                    rdState.masks.push({
+                                        id: ++rdState.maskIdCounter,
+                                        page: p,
+                                        type: 'auto',
+                                        label: `[OCR/${rule.label}] ${matchedText}`,
+                                        rect: { x, y, w: Math.max(w, 60), h: Math.max(h, 14) },
+                                    });
+                                    matched = true;
+                                    break;
+                                }
+                            }
+                        } catch (e) { /* 텍스트 레이어 없는 스캔 PDF */ }
+
+                        // 텍스트 레이어에서 못 찾으면 결과 목록에만 표시 (수동 마스킹 필요)
+                        if (!matched) {
+                            rdState.masks.push({
+                                id: ++rdState.maskIdCounter,
+                                page: p,
+                                type: 'auto',
+                                label: `[OCR/${rule.label}] ${matchedText} (위치 수동 확인 필요)`,
+                                rect: { x: 10, y: 10 + (totalFound * 20) % 400, w: 200, h: 16 },
+                            });
+                        }
+                    }
+                }
+            }
+        } catch (err) {
+            console.error('[Redact OCR] error:', err);
+            showToast(`AI OCR 검출 오류: ${err.message}`, 'error');
+        }
+
+        hideLoading();
+        renderMasks();
+        updateResultUI();
+        showToast(`AI OCR 검출 완료: 총 ${totalFound}건의 개인정보가 발견되었습니다.`, totalFound > 0 ? 'success' : 'info');
     });
 })();
 

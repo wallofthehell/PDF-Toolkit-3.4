@@ -2026,12 +2026,12 @@ body {
     cursor: pointer;
     border-radius: 2px;
     box-sizing: border-box;
-    opacity: 0.85;
-    transition: opacity 0.15s;
+    transition: box-shadow 0.15s, z-index 0s;
+    z-index: 1;
 }
 .rd-mask-box:hover {
-    opacity: 1;
     box-shadow: 0 0 8px rgba(239, 68, 68, 0.8);
+    z-index: 100;
 }
 .rd-mask-box.auto {
     border: 1.5px solid rgba(239, 68, 68, 0.6);
@@ -2054,12 +2054,14 @@ body {
     font-size: 12px;
     cursor: pointer;
     opacity: 0;
+    pointer-events: none;
     transition: opacity 0.2s;
     box-shadow: 0 2px 4px rgba(0,0,0,0.5);
     z-index: 10;
 }
 .rd-mask-box:hover .rd-mask-delete {
     opacity: 1;
+    pointer-events: auto;
 }
 
 /* --- Detection result items --- */
@@ -2122,4 +2124,28 @@ body {
     background: rgba(239, 68, 68, 0.2);
     pointer-events: none;
     z-index: 100;
+}
+
+/* --- LLM Settings Card --- */
+.rd-llm-card {
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    background: rgba(239, 68, 68, 0.03);
+}
+.rd-input {
+    padding: 8px 10px;
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color 0.2s;
+    box-sizing: border-box;
+}
+.rd-input:focus {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.15);
+}
+select.rd-input {
+    cursor: pointer;
 }
