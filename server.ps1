@@ -1,17 +1,36 @@
+﻿# ════════════════════════════════════════════════════════════
+#  실행 중인 서버가 이 파일과 같은 버전인지 확인하는 표식.
+#  PowerShell은 시작 시점에 스크립트를 읽으므로, 파일을 고쳐도
+#  이미 돌고 있는 프로세스는 예전 코드를 계속 쓴다.
+#  브라우저에서 http://localhost:8080/api/status 를 열어
+#  아래 값과 같은지 보면 재시작 여부를 바로 알 수 있다.
+# ════════════════════════════════════════════════════════════
+$SERVER_VERSION = "6.0-2026-12-09-local-ocr-multiscale"
+
+# Windows PowerShell 5.1은 System.Net.Http 어셈블리를 기본 로드하지 않는다.
+# 이 줄이 없으면 OCR 프록시의 [System.Net.Http.HttpClient]::new() 가
+# "Unable to find type" 예외를 던지고 catch에 걸려 502로 변환된다.
+Add-Type -AssemblyName System.Net.Http
+
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://localhost:8080/")
 
 try {
     $listener.Start()
 } catch {
-    Write-Host "[Info] Server is already running on port 8080. Exiting this duplicate instance."
+    # Start() 실패는 포트 점유뿐 아니라 권한 거부일 수도 있다. 원인을 그대로 보여준다.
+    Write-Host "[Error] Could not bind http://localhost:8080/ — $($_.Exception.Message)"
+    Write-Host "[Hint] 이미 다른 서버가 8080을 쓰고 있을 수 있습니다. 확인: netstat -ano | findstr :8080"
     exit 0
 }
 
 Write-Host "Server running at http://localhost:8080/ (Hidden mode with Watchdog)"
+Write-Host "[Version] $SERVER_VERSION"
 Write-Host "Press Ctrl+C to stop"
 
 $root = $PSScriptRoot
+. (Join-Path $root "doc_converter.ps1")
+. (Join-Path $root "local_ocr.ps1")
 
 # 1. Custom URL Protocol (pdftoolkit://) 자동 레지스트리 등록
 try {
@@ -42,7 +61,7 @@ try {
     }
 
     # 탐색기 전용 멋진 아이콘이 입혀진 바로가기(.lnk) 파일 자동 생성
-    $lnkPath = Join-Path $root "PDF Toolkit v4 (아이콘 실행).lnk"
+    $lnkPath = Join-Path $root "PDF Toolkit v6.0 (아이콘 실행).lnk"
     $WshShell = New-Object -ComObject WScript.Shell
     $shortcut = $WshShell.CreateShortcut($lnkPath)
     $shortcut.TargetPath = "C:\Windows\System32\wscript.exe"
@@ -50,7 +69,7 @@ try {
     if (Test-Path $icoPath) {
         $shortcut.IconLocation = "$icoPath, 0"
     }
-    $shortcut.Description = "PDF Toolkit v4 - 숨김 모드 브라우저 실행"
+    $shortcut.Description = "PDF Toolkit v6.0 - 숨김 모드 브라우저 실행"
     $shortcut.WorkingDirectory = $root
     $shortcut.Save()
     Write-Host "[Success] Configured Explorer folder icon and application shortcut."
@@ -96,6 +115,7 @@ while ($listener.IsListening) {
     if ($request.HttpMethod -eq 'OPTIONS') {
         $response.AddHeader("Access-Control-Allow-Origin", "*")
         $response.AddHeader("Access-Control-Allow-Headers", "*")
+        $response.AddHeader("Access-Control-Expose-Headers", "X-Convert-Engine")
         $response.AddHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         $response.StatusCode = 204
         $response.Close()
@@ -107,9 +127,18 @@ while ($listener.IsListening) {
         $response.ContentType = "application/json"
         $response.AddHeader("Access-Control-Allow-Origin", "*")
         $rem = [math]::max(0, 300 - [int]((Get-Date) - $lastActivityTime).TotalSeconds)
-        $msg = [System.Text.Encoding]::UTF8.GetBytes("`{" + "`"status`":`"online`",`"remainingSeconds`":$rem" + "`}")
-        $response.OutputStream.Write($msg, 0, $msg.Length)
-        $response.Close()
+        # version 은 실행 중인 프로세스가 어느 버전의 스크립트로 시작됐는지 알려준다
+        $statusJson = @{
+            status = 'online'
+            remainingSeconds = $rem
+            version = $SERVER_VERSION
+            localOcr = (Get-LocalOcrInfo)
+        } | ConvertTo-Json -Depth 4 -Compress
+        $msg = [System.Text.Encoding]::UTF8.GetBytes($statusJson)
+        try {
+            $response.OutputStream.Write($msg, 0, $msg.Length)
+            $response.Close()
+        } catch {}
         continue
     }
 
@@ -137,80 +166,153 @@ while ($listener.IsListening) {
         exit 0
     }
 
-    # HWP -> PDF 변환 요청
-    if ($path -eq "/api/convert-hwp" -and $request.HttpMethod -eq 'POST') {
+    # 다중 문서(HWP/HWPX, XLSX/XLS/CELL, MD, TXT, HTML) -> 인쇄형 PDF 변환 요청
+    if (($path -eq "/api/convert-doc" -or $path -eq "/api/convert-hwp") -and $request.HttpMethod -eq 'POST') {
         $lastActivityTime = Get-Date
         $fileNameHeader = $request.Headers["X-File-Name"]
-        $ext = ".hwp"
-        if ($fileNameHeader) {
-            $ext = [System.IO.Path]::GetExtension([System.Uri]::UnescapeDataString($fileNameHeader))
-            if (-not $ext) { $ext = ".hwp" }
-        }
-        
+        $decodedName = if ($fileNameHeader) { [System.Uri]::UnescapeDataString($fileNameHeader) } else { "document.hwp" }
+        $ext = [System.IO.Path]::GetExtension($decodedName).ToLowerInvariant()
+        if (-not $ext) { $ext = ".hwp" }
+
+        $forceSingleHeader = $request.Headers["X-Force-Single-Page"]
+        $forceSinglePage = ($forceSingleHeader -ne "0")
+
         $baseTemp = [System.IO.Path]::GetTempFileName()
         Remove-Item $baseTemp -Force -ErrorAction SilentlyContinue
-        
-        $tempHwp = $baseTemp -replace '\.tmp$', $ext
+
+        $tempInput = $baseTemp -replace '\.tmp$', $ext
         $tempPdf = $baseTemp -replace '\.tmp$', '.pdf'
-        
+
         try {
-            # Read binary from POST body
             $stream = $request.InputStream
-            $fileStream = [System.IO.File]::Create($tempHwp)
-            $stream.CopyTo($fileStream)
-            $fileStream.Close()
-
-            Write-Host "Converting $tempHwp to PDF using Python pyhwpx..."
-
-            $pythonScript = Join-Path $root "hwp_to_pdf.py"
+            $fileStream = [System.IO.File]::Create($tempInput)
             try {
-                $process = Start-Process -FilePath "python" -ArgumentList "`"$pythonScript`"", "`"$tempHwp`"" -NoNewWindow -Wait -PassThru -ErrorAction Stop
-            } catch {
-                Write-Host "Python execution failed or not installed."
+                $stream.CopyTo($fileStream)
+            } finally {
+                $fileStream.Close()
             }
 
-            # Fallback to pure PowerShell COM if Python failed to create PDF
-            if (-not (Test-Path $tempPdf)) {
-                Write-Host "Falling back to native PowerShell COM object conversion..."
-                $hwp = New-Object -ComObject HwpFrame.HwpObject
-                $hwp.RegisterModule("FilePathCheckDLL", "FilePathCheckerModuleExample") | Out-Null
-                $opened = $hwp.Open($tempHwp, "", "forceopen:true")
-                if ($opened) {
-                    $hwp.SaveAs($tempPdf, "PDF", "")
-                    $hwp.Quit()
-                } else {
-                    $hwp.Quit()
-                    throw "Failed to open HWP file via COM"
-                }
-                [System.Runtime.Interopservices.Marshal]::ReleaseComObject($hwp) | Out-Null
+            Write-Host "[DocConvert] Converting '$decodedName' ($ext, force1up=$forceSinglePage) -> PDF..."
+            $convRes = $null
+            if ($ext -eq ".hwp" -or $ext -eq ".hwpx") {
+                $convRes = Convert-HwpToPdf -InputPath $tempInput -PdfPath $tempPdf -RootDir $root -ForceSinglePage $forceSinglePage
+            } elseif ($ext -eq ".xlsx" -or $ext -eq ".xls" -or $ext -eq ".cell") {
+                $convRes = Convert-SpreadsheetToPdf -InputPath $tempInput -PdfPath $tempPdf -Extension $ext
+            } elseif ($ext -eq ".md" -or $ext -eq ".markdown") {
+                $convRes = Convert-MarkdownToPdf -InputPath $tempInput -PdfPath $tempPdf -Title $decodedName
+            } elseif ($ext -eq ".txt") {
+                $convRes = Convert-TxtToPdf -InputPath $tempInput -PdfPath $tempPdf -Title $decodedName
+            } elseif ($ext -eq ".html" -or $ext -eq ".htm") {
+                $convRes = Convert-HtmlToPdf -InputPath $tempInput -PdfPath $tempPdf
+            } else {
+                $response.StatusCode = 400
+                $response.AddHeader("Access-Control-Allow-Origin", "*")
+                $response.ContentType = "text/plain; charset=utf-8"
+                $badMsg = [System.Text.Encoding]::UTF8.GetBytes("지원되지 않는 변환 형식입니다: $ext")
+                $response.OutputStream.Write($badMsg, 0, $badMsg.Length)
+                continue
             }
 
             if (Test-Path $tempPdf) {
+                $engineName = if ($convRes -and $convRes.Engine) { [string]$convRes.Engine } else { "unknown" }
                 $response.ContentType = "application/pdf"
                 $response.AddHeader("Access-Control-Allow-Origin", "*")
+                $response.AddHeader("Access-Control-Expose-Headers", "X-Convert-Engine")
+                $response.AddHeader("X-Convert-Engine", $engineName)
                 $bytes = [System.IO.File]::ReadAllBytes($tempPdf)
                 $response.ContentLength64 = $bytes.Length
-                $response.OutputStream.Write($bytes, 0, $bytes.Length)
-                Write-Host "Converted HWP to PDF successfully"
+                try {
+                    $response.OutputStream.Write($bytes, 0, $bytes.Length)
+                    Write-Host "[DocConvert] Success ($engineName, $($bytes.Length) bytes)"
+                } catch {
+                    Write-Host "[DocConvert] Client aborted before PDF write completed."
+                }
             } else {
-                throw "PDF conversion failed (file not created)"
+                throw "PDF 변환 파일이 생성되지 않았습니다."
             }
         } catch {
-            Write-Host "Error during conversion: $_"
-            $response.StatusCode = 500
-            $response.AddHeader("Access-Control-Allow-Origin", "*")
-            $msg = [System.Text.Encoding]::UTF8.GetBytes("Error: $_")
-            $response.OutputStream.Write($msg, 0, $msg.Length)
+            $errText = "$_"
+            Write-Host "[DocConvert] Error: $errText"
+            try {
+                $response.StatusCode = if ($errText -match '한셀|설치되지 않은|설치되어 있지') { 422 } else { 500 }
+                $response.AddHeader("Access-Control-Allow-Origin", "*")
+                $response.ContentType = "text/plain; charset=utf-8"
+                $msg = [System.Text.Encoding]::UTF8.GetBytes($errText)
+                $response.OutputStream.Write($msg, 0, $msg.Length)
+            } catch {}
         } finally {
-            if (Test-Path $tempHwp) { Remove-Item $tempHwp -Force -ErrorAction SilentlyContinue }
+            if (Test-Path $tempInput) { Remove-Item $tempInput -Force -ErrorAction SilentlyContinue }
             if (Test-Path $tempPdf) { Remove-Item $tempPdf -Force -ErrorAction SilentlyContinue }
-            $response.Close()
+            try { $response.Close() } catch {}
+            $lastActivityTime = Get-Date
+        }
+        continue
+    }
+
+    # Windows 내장 로컬 OCR 요청 — 브라우저가 렌더링한 페이지 PNG를 받아 WinRT OCR + 단어 좌표 반환
+    if ($path -eq "/api/local-ocr" -and $request.HttpMethod -eq 'POST') {
+        $lastActivityTime = Get-Date
+        $rawMode = $request.Headers["X-OCR-Mode"]
+        $ocrMode = if ($rawMode -and @("fast", "standard", "ultra") -contains $rawMode.ToLowerInvariant().Trim()) {
+            $rawMode.ToLowerInvariant().Trim()
+        } else {
+            "ultra"
+        }
+
+        $baseTempImg = [System.IO.Path]::GetTempFileName()
+        Remove-Item $baseTempImg -Force -ErrorAction SilentlyContinue
+        $tempImg = $baseTempImg -replace '\.tmp$', '.png'
+
+        try {
+            $stream = $request.InputStream
+            $fileStream = [System.IO.File]::Create($tempImg)
+            try {
+                $stream.CopyTo($fileStream)
+            } finally {
+                $fileStream.Close()
+            }
+
+            $ocrResult = Invoke-LocalOcr -ImagePath $tempImg -Mode $ocrMode
+            Write-Host "[LocalOCR] mode=$ocrMode w=$($ocrResult.width) h=$($ocrResult.height) lines=$($ocrResult.lines.Count) passes=$($ocrResult.passes -join ',')"
+            $json = $ocrResult | ConvertTo-Json -Depth 6 -Compress
+
+            $response.StatusCode = 200
+            $response.ContentType = "application/json; charset=utf-8"
+            $response.AddHeader("Access-Control-Allow-Origin", "*")
+            $responseBytes = [System.Text.Encoding]::UTF8.GetBytes($json)
+            $response.ContentLength64 = $responseBytes.Length
+            try {
+                $response.OutputStream.Write($responseBytes, 0, $responseBytes.Length)
+            } catch {
+                Write-Host "[LocalOCR] Client aborted before JSON write completed."
+            }
+        } catch {
+            $errMsgText = "$_"
+            Write-Host "[LocalOCR] Error: $errMsgText"
+            try {
+                $isUnavailable = ($errMsgText -match '\[OCR_UNAVAILABLE\]')
+                $response.StatusCode = if ($isUnavailable) { 503 } else { 500 }
+                $response.AddHeader("Access-Control-Allow-Origin", "*")
+                $response.ContentType = "application/json; charset=utf-8"
+                $errObj = @{ error = $errMsgText }
+                if ($isUnavailable) { $errObj.code = "OCR_UNAVAILABLE" }
+                $errJson = $errObj | ConvertTo-Json -Compress
+                $errBytes = [System.Text.Encoding]::UTF8.GetBytes($errJson)
+                $response.OutputStream.Write($errBytes, 0, $errBytes.Length)
+            } catch {}
+        } finally {
+            if (Test-Path $tempImg) { Remove-Item $tempImg -Force -ErrorAction SilentlyContinue }
+            try { $response.Close() } catch {}
             $lastActivityTime = Get-Date
         }
         continue
     }
 
     # 정적 파일 서빙 (일반 요청)
+    # 페이지를 http://localhost:8080/ 으로 열어 쓰는 경우, 정적 요청도 활동으로 인정해야
+    # 워치독이 사용 중인 서버를 5분 뒤 종료하지 않는다.
+    $lastActivityTime = Get-Date
+
     if ($path -eq "/") { $path = "/index.html" }
     $filePath = Join-Path $root $path.TrimStart("/")
 

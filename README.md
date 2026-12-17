@@ -1,96 +1,102 @@
-# PDF Toolkit v4.1
+# PDF Toolkit v6.0
 
-**올인원 PDF 및 한글(HWP/HWPX) 문서 통합 솔루션 — HWP 변환 · 병합 · 분할 · 워터마크 · 프린트용 변환**
+**올인원 오프라인 PDF 및 한글·문서 통합 솔루션 — PDF 병합 · 분할 · 워터마크 · 프린트 변환 · HWP/문서 변환 · 개인정보 가리기(Windows 로컬 OCR) · 이미지만 분리**
 
-> 🛡️ 인터넷 연결이나 외부 서버 전송 없이 로컬 PC에서 100% 단독 동작하는 독립형(Standalone) 도구 모음입니다.  
-> 검은 터미널 도스창 없는 **무음 숨김 실행 모드(Silent Launch)** 와 **스마트 온·오프 워치독(Watchdog)** 제어 기술이 통합되어 있습니다.
-
----
-
-## 📥 최신 버전 즉시 다운로드 (One-Click Download)
-👉 [**💾 PDF_Toolkit_v4.0_Portable.zip 풀 패키지 압축파일 원클릭 다운로드**](https://github.com/wallofthehell/PDF-Toolkit-3.4/raw/main/PDF_Toolkit_v4.0_Portable.zip)
-
-> 💡 깃허브 사용법(Git Clone, Code 메뉴)을 잘 모르는 일반 사용자분들도 **위 링크 단 한번의 클릭으로** HWP 변환 및 모든 기능과 사용설명서가 빠짐없이 수록된 포터블 통합 ZIP 압축파일을 바로 다운로드 받으실 수 있습니다! (다운받아 압축을 푸신 후 폴더 내의 **`PDF_Toolkit_실행.bat`** 이나 톱니바퀴 아이콘 바로가기를 실행해주세요)
+> 🛡️ **100% 로컬 · 오프라인 동작**: 외부 서버나 인터넷 연결(인트라넷/폐쇄망 환경 포함) 없이 Windows 로컬 PC에서 단독 동작합니다.  
+> 검은 터미널 창 없는 **무음 숨김 실행 모드(Silent Launch)**, **300초 자동 절전 워치독(Watchdog)**, 그리고 브라우저가 닫혀도 이어서 작업할 수 있는 **하이브리드 세션 저장(`.pdftk` / IndexedDB)** 을 통합 제공합니다.
 
 ---
 
-## ✨ 주요 기능 및 특징 (manual.html 참조)
+## 🆕 v6.0 주요 업데이트 요약
 
-### 1. 📑 HWP/HWPX ➜ PDF 일괄 변환 및 합치기 [New in v4]
-한컴오피스 한글(`hwp`, `hwpx`) 및 MS Word(`doc`, `docx`) 문서를 원본 레이아웃 및 폰트 깨짐 없이 PDF로 고속 변환합니다.
-
-- **드래그 앤 드롭 실시간 파싱:** 마우스로 복수의 문서를 끌어다 놓기만 하면 즉시 PDF 렌더링 및 개별 파일 저장이 진행됩니다.
-- **변환 결과 한방 합치기:** 하단의 `변환된 PDF 합치기 & 다운로드` 버튼 단 한 번의 클릭으로 개별 변환 문서들을 1개의 통합 PDF 문서로 합성합니다.
-- **직관적인 ON/OFF 표시등 UI:**
-  - 🟢 **변환서버 ON (녹색):** HWP 탭 방문 시 백엔드를 0.5초 내에 자동 인식 및 개방합니다.
-  - 🔴 **변환서버 OFF (적색):** 다른 타 탭(병합, 분리 등)으로 이동하면 불필요한 서버 자원을 자동으로 해제하고 조용히 소멸합니다.
-- **오른편 COM/레지스트리 예외 해결 툴 탑재:** 한글 엔진 인식 장애나 관리자 레지스트리 이슈 발생 시 원클릭으로 해결할 수 있는 `Fix_HWP_Error.bat`을 기본 제공합니다.
-
----
-
-### 2. 🤖 스마트 백그라운드 서버 & 자동 감지 시스템 [New in v4]
-사용자의 혼란과 불편함을 원천 차단하는 첨단 인터랙션 알고리즘과 포터블 환경을 지원합니다.
-
-- **검은 도스창 없는 무음 구동 (Silent Launch):** `PDF_Toolkit_실행.bat` 이나 톱니바퀴 아이콘을 누르면 거부감이 드는 CLI 명령 창 없이 백그라운드에서 깨끗하고 속도감 있게 열립니다.
-- **윈도우 전용 Custom Protocol (`pdftoolkit://`):** 브라우저와 OS 간 맞춤 프로토콜을 레지스트리에 매개하여 웹앱 탭 전환만으로 자율적인 구동 및 종료가 가능합니다.
-- **5분(300초) 비활성 시 자동 무응답 타이머 (Watchdog):** 변환 작업이나 조작이 없이 5분(300초)이 경과하면 시스템 자원 및 메모리 회수를 위해 백엔드가 알아서 자동 퇴장합니다.
-- **스마트 로컬 접속 감지 (Auto-Link):** 설령 습관적으로 `index.html`을 일반 더블클릭(`file://`)으로 먼저 열었더라도 가이드 안내에 따라 `.bat`을 실행하면, 2초 내로 서버 활성화를 인지하여 즉시 🟢 **변환서버 ON** 상태로 연동됩니다! *(HTTP 도메인으로 전환하지 않고 브라우저 로컬 주소(`file://`)를 유지하므로, HWP 탭을 벗어날 때 백그라운드 서버가 완전 종료되더라도 병합/분할 기능이 에러 없이 100% 정상 작동합니다)*
-- **100% 이동식 포터블 보장:** 폴더를 압축해서 타 PC로 옮겨 풀더라도 아이콘, 프로토콜 및 바로가기 파일의 설정이 무제한 자동 복구 및 자립 재생성됩니다.
+- **Windows 내장 로컬 OCR 개인정보 후보 검출 (`Windows.Media.Ocr.OcrEngine`)**
+  - 기존 외부 AI(LLM) OCR 연동을 제거하고 Windows 기본 OCR API로 **스캔·필기 문서에서도 단어별 정확한 좌표(`BoundingRect`)** 를 추출해 마스킹 박스를 자동 생성합니다.
+  - **초정밀 프리셋(기본값)**: `0° / 90° / 180° / 270°` 4방향 회전 + 작은 글씨(`6~8pt`) 대응 겹침 타일 분할 확대(`1.5x`) + 회전 텍스트 감지 시 회전 타일 추가 실행.
+  - **실무형 완화 매칭 & 오탐 제거**: 표 칸 안/왼쪽 인접 성명, 넓게 띄워 쓴 성명(`홍 길 동`, `홍   길   동`), 줄바꿈된 주민번호/전화번호/주소, `.`·공백·`)` 구분자, 페이지 문맥(`여권`/`Passport`) 기반 다국적 여권번호·MRZ 검출 및 서식 안내문·더미(`0000`)·문서연번 오탐 필터링.
+- **작업 중간 저장 & 복원 (`IndexedDB` + `.pdftk` 파일)**
+  - 작업 중 `1.5초`마다 자동 임시 저장되어 실수로 창을 닫아도 상단 배너에서 즉시 작업을 복원할 수 있으며, `.pdftk` 작업 파일로 내보내 다른 PC에서도 이어서 편집할 수 있습니다.
+- **다중 포맷 인쇄형 PDF 변환 & HWP 모아찍기 1쪽 강제 변환**
+  - `HWP / HWPX` 변환 시 문서에 2페이지·4페이지 모아찍기가 설정되어 있어도 **1쪽 단면 인쇄로 강제 변환**하는 옵션을 제공합니다.
+  - `XLSX / XLS / CELL`(한셀) 인쇄영역(Print Area) 반영 PDF 변환 및 `MD / TXT / HTML` 인쇄형 PDF 변환을 지원합니다.
+- **이미지만 분리 (`#tabImgExtract`) 신규 탭 & N쪽 분할 추출**
+  - PDF 내부의 삽입 이미지만 추출해 미리보고 선택 일괄 다운로드할 수 있습니다.
+  - PDF 분할 시 지정한 페이지 수(`N`쪽) 단위로 묶어 여러 개별 PDF(ZIP)로 추출할 수 있습니다.
+- **병합·분할 편집성 강화 & 작업 중지**
+  - `Undo(되돌리기)` 히스토리, 양방향 다각도(`90° / 180° / 270°`, 역/정방향) 선택·전체 일괄 회전, 저장 시 DPI·목표 용량·품질(%) 조절, 암호화 PDF 파일 식별 및 가상 프린터 재인쇄 우회, 긴 작업 도중 언제든 중단할 수 있는 **`작업 중지`** 버튼을 제공합니다.
 
 ---
 
-### 3. 🧩 PDF 병합 (Merge)
-여러 PDF 및 이미지 파일들을 순서에 맞게 조합하여 단일 PDF 문서로 합칩니다.
+## ✨ 주요 기능 (7개 탭)
 
-- **지원 포맷:** PDF, JPG, PNG, BMP, GIF, TIFF, WebP
-- **다중 선택 및 정렬:** `Ctrl+클릭`, `Shift+클릭` 다중 선택 드래그 및 오름/내림차순(A→Z, Z→A) 자동 정렬 지원
-- **페이지 개별 회전 및 삭제:** 문서 내부의 각 페이지 미리보기를 확인하며 편집 및 목차(Bookmark) 수동/자동 생성
+### 1. 🧩 PDF 병합 (`Merge`)
+여러 PDF·이미지·오피스/텍스트 문서를 한데 모아 순서를 편집하고 단일 PDF로 저장합니다.
+
+- **지원 포맷:** PDF, 이미지(`JPG`, `PNG`, `BMP`, `GIF`, `TIFF`, `WebP`), 문서(`HWP`, `HWPX`, `XLSX`, `XLS`, `CELL`, `MD`, `TXT`, `HTML`)
+- **직관적 편집:** `Undo(되돌리기)`, 오름/내림차순 정렬, 페이지 썸네일 클릭 배율 확대/조정, 선택/전체 양방향(`90°/180°/270°`) 회전, 목차(Bookmark) 자동/수동 생성
+- **암호화 PDF 안내 & 용량 제어:** 암호화된 파일은 배지로 즉시 표시하고 가상 PDF 프린터 안내로 우회 병합을 도우며, 내려받기 시 DPI·목표 용량·품질(%)을 조절할 수 있습니다.
+
+### 2. ✂️ PDF 분할 (`Split`)
+대용량 PDF에서 원하는 페이지만 골라 단일 파일·개별 파일·묶음·이미지로 추출합니다.
+
+- **추출 모드:** 선택 페이지 **단일 PDF 합본**, **페이지별 개별 PDF(ZIP)**, **`N`쪽씩 묶음 개별 PDF(ZIP)**, **고해상도 PNG / JPG 이미지(ZIP)**
+- **편집 도구:** `Undo(되돌리기)`, 양방향 다각도(`90°/180°/270°`) 선택·전체 회전, 4자리 일련번호(`_page0001` 등) 자동 부여
+
+### 3. 🖼️ 이미지만 분리 (`Image Extract`)
+PDF 안에 임베딩된 이미지 리소스만 추출해 썸네일로 확인하고 원본 포맷/PNG로 골라 내려받습니다. (`PDF 병합` 탭 바로 아래 2열 1행에 위치)
+
+### 4. 🛡️ 개인정보 가리기 (`Redact`) — Windows 내장 로컬 OCR
+텍스트 PDF는 물론 **스캔본·필기·회전 문서**에서도 개인정보 후보를 찾아 화면에서 가리고, 원본 텍스트 레이어를 완전히 제거한 이미지 플래튼(Flatten) PDF로 저장합니다.
+
+- **2가지 검출 모드:**
+  - **텍스트 검출**: PDF 텍스트 레이어가 있는 문서에서 즉각 정밀 검출 (페이지 내 여권 문맥 감지 시 다국적 여권 규칙 자동 확장)
+  - **윈도우 OCR 검출**: 로컬 서버([local_ocr.ps1](file:///C:/Users/Moel/.gemini/antigravity/scratch/wallofthehell/PDF-Toolkit-3.4/local_ocr.ps1))가 Windows 내장 `OcrEngine`으로 스캔·필기 이미지를 분석해 **주황색 점선 `[OCR 후보]` 박스**와 정확한 위치로 표시
+- **정밀도 프리셋 & 옵션:**
+  - `초정밀 (추천 · 4방향 회전 + 작은 글씨 분할)` / `표준 (작은 글씨 분할 · 정방향)` / `빠름 (200 DPI · 정방향만)`
+  - 범위 선택 (`전체 페이지` / `현재 페이지만`), `완화 매칭 (추천 · 필기/오인식 후보 포함)` 토글, 미리보기 화면 배율(50%~300%/너비 맞춤), 가림 색상(검정/흰색) 및 수동 마스킹
+- **지원 10대 카테고리:** 주민/외국인등록번호 · 여권번호(구형/신형/다국적/MRZ) · 운전면허번호 · 전화번호(`-`/`.`/공백/`)`) · 이메일 · 이름(키워드/표 열/행 인접/띄어쓴 성명) · 주소(도로명/지번/상세/줄바꿈) · 카드번호 · 계좌번호 · 건강보험번호
+
+> **참고:** `윈도우 OCR 검출`을 사용하려면 PC의 `[Windows 설정 > 시간 및 언어 > 언어]`에서 **한국어 광학 문자 인식(OCR)/필기 기능**이 설치되어 있어야 합니다(최신 Windows 10/11 한국어 환경에는 기본 포함되거나 원클릭 추가 가능).
+
+### 5. 📑 HWP / 문서 변환 (`Doc Convert`)
+한글(`HWP`, `HWPX`), 스프레드시트(`XLSX`, `XLS`, `CELL`), 텍스트 문서(`MD`, `TXT`, `HTML`)를 인쇄한 것과 같은 레이아웃의 PDF로 일괄 변환하고 하나로 합칩니다.
+
+- **HWP 모아찍기 1쪽 강제 변환:** 2쪽/4쪽 모아찍기로 저장된 HWP/HWPX 파일도 1쪽 단면 PDF로 강제 출력 가능
+- **스프레드시트 인쇄영역(Print Area) 반영:** Excel/한셀 COM 및 OOXML 파서를 통해 설정된 인쇄영역 기준으로 변환
+- **무음 로컬 서버 & 워치독:** [server.ps1](file:///C:/Users/Moel/.gemini/antigravity/scratch/wallofthehell/PDF-Toolkit-3.4/server.ps1)이 300초 비활성 시 자동 종료되며 `Fix_HWP_Error.bat`로 한글 COM 레지스트리 오류를 원클릭 복구할 수 있습니다.
+
+### 6. 💧 워터마크 삽입 (`Watermark`)
+로고·인감·보안 문구를 중앙/가장자리/대각선 반복 격자(Tile) 형태로 삽입하고 Multiply 블렌딩 및 투명도를 조절합니다.
+
+### 7. 🖨️ 프린트용 변환 (`Print Conversion`)
+세로로 긴 스크롤 캡처 이미지를 `A4 / Letter / Legal` 용지 폭에 맞추고 지정한 `0~50mm` 겹침 여백을 두어 다중 인쇄 페이지로 분할합니다.
 
 ---
 
-### 4. ✂️ PDF 분할 (Split)
-대용량 PDF 문서를 로드하여 필요한 페이지만 선별 분리 추출합니다.
+## 💾 세션 자동 저장 & 작업 중지
 
-- **출력 방식 선택:** 
-  - 선택한 페이지만 다시 **단일 PDF로 압축 가입 저장**
-  - 선택 페이지마다 각각 낱개 문서 또는 이미지(**PNG / JPG 고해상도 1x~3x DPI**)로 분할하여 **ZIP 다운로드**
-- **직관적 정렬 번호 부여:** 파일 순서 역전 방지를 위해 4자리 일련번호(예: `_page0001`, `_page0002`...)가 자동 명명됩니다.
-
----
-
-### 5. 💧 워터마크 삽입 (Watermark)
-기업 로고, 인감도장, 보안 기재를 투명하고 세련되게 문서 위에 레이어링합니다.
-
-- **투영 옵션:** 중앙, 상·하·좌·우 가장자리 여백 배치 및 **대각선 바늘 격자 반복(Tile)** 모드 탑재
-- **Multiply 블렌딩 알고리즘 적용:** 투명도 및 슬라이드 크기를 조절할 때 원본 PDF 글씨가 완전히 가려지지 않고 깔끔히 스며들도록 설계되었습니다.
-
----
-
-### 6. 🖨️ 프린트용 변환 (Print Conversion)
-모바일 기기 및 브라우저에서 스크롤 캡처한 '매우 긴 형태의 캡처본(Long-Screenshot)'을 A4 폭 크기에 딱 맞춰 다중 페이지로 자동 분할합니다.
-
-- **용지 및 겹침 설정:** A4 / Letter / Legal 지원 및 **0~50mm 페이지 겹침 여유 폭(Overlap)** 지정을 통해 다음 종이로 안심하고 연결해 인쇄할 수 있습니다.
-- **실시간 미리보기 및 비율 유지:** 옵션 변경 즉시 실시간 페이지 컷팅 결과를 렌더링합니다.
+- **하이브리드 세션 관리:** 헤더 툴바에서 `지금 저장`, `.pdftk 내보내기`, `.pdftk 불러오기`, `작업 초기화`를 지원하며, 브라우저 `IndexedDB` 자동 저장(`1.5초` 간격)으로 창이 닫혀도 병합·분할·마스킹 작업 상태를 그대로 복구합니다.
+- **작업 중지 버튼:** 병합, 분할, 문서 변환, OCR 검출 및 저장 중 진행 모달의 **`작업 중지`** 버튼으로 즉시 안전하게 취소할 수 있습니다.
 
 ---
 
 ## 🚀 실행 방법
 
-1. 전체 폴더를 다운로드(ZIP 해제 또는 Git Clone) 받습니다.
-2. 아래 2가지 방법 중 하나를 선택하여 간편하게 실행하세요!
+1. 프로젝트 폴더(`PDF-Toolkit-3.4/`)를 원하는 위치에 다운로드 또는 압축 해제합니다.
+2. 아래 방법 중 하나로 실행하세요.
 
-### 👉 방법 A: 공식 통합 런처 (권장)
-- 폴더 내부에 있는 **`PDF_Toolkit_실행.bat`** 또는 탐색기에 나타난 **`PDF Toolkit v4 (아이콘 실행).lnk`** 를 더블클릭합니다!
-- 검은 터미널 창 없이 조용하게 한글(HWP) 및 모든 기능이 활성화된 브라우저 창이 즉시 가동됩니다.
+### 👉 방법 A: 공식 통합 런처 (권장 — 모든 기능 활성화)
+- 폴더 안의 **`PDF_Toolkit_실행.bat`** 또는 **`PDF Toolkit v6.0 (아이콘 실행).lnk`** 를 더블클릭합니다.
+- 검은 콘솔 창 없이 로컬 서버([server.ps1](file:///C:/Users/Moel/.gemini/antigravity/scratch/wallofthehell/PDF-Toolkit-3.4/server.ps1))가 백그라운드에서 시작되고 기본 브라우저가 열립니다.
 
-### 👉 방법 B: 일반 웹 브라우저 단독 실행
-- 그냥 **`index.html`** 파일을 더블클릭해서 크롬(Chrome)이나 엣지(Edge)로 바로 여셔도 기본 PDF 도구(병합/분할/워터마크)는 즉시 동작합니다!
-- *(이 상태에서 HWP 변환 탭 방문 후 화면에 보이는 `실행 파일 바로 열기` 링크 버튼으로 켜주시면, 2초 내에 자동으로 서버 상태를 인식하여 `http://localhost:8080/` 웹앱 환경으로 스마트 자동 전환됩니다)*
+### 👉 방법 B: 브라우저 단독 실행 (`index.html`)
+- **`index.html`** 을 크롬(Chrome)이나 엣지(Edge)에서 바로 열어도 **PDF 병합 · 분할 · 이미지만 분리 · 워터마크 · 프린트 변환 · 텍스트 기반 개인정보 가리기**는 서버 없이 즉시 동작합니다.
+- `HWP/문서 변환` 또는 `윈도우 OCR 검출` 실행 시 로컬 서버가 꺼져 있으면 자동 프로토콜(`pdftoolkit://`) 또는 안내에 따라 서버를 깨워 연동합니다.
 
 ```bash
 git clone https://github.com/wallofthehell/PDF-Toolkit-3.4.git
 ```
-> 💡 팁: 브라우저에서 `manual.html`을 열고 <kbd>Ctrl</kbd> + <kbd>P</kbd> 를 누르시면 **A4 용지 규격으로 정돈된 공식 인쇄 설명서**를 바로 인쇄하시거나 PDF로 보관하실 수 있습니다!
+
+> 💡 팁: 브라우저에서 `manual.html`을 열고 <kbd>Ctrl</kbd> + <kbd>P</kbd> 를 누르면 **A4 용지 규격의 인쇄용 사용 설명서**로 바로 출력하거나 PDF로 저장할 수 있습니다.
 
 ---
 
@@ -98,37 +104,41 @@ git clone https://github.com/wallofthehell/PDF-Toolkit-3.4.git
 
 | 영역 | 활용 기술 및 구성 |
 |---|---|
-| **프론트엔드 (UI/UX)** | HTML5, CSS3, Vanilla JavaScript, 프리미엄 글래스모피즘(Glassmorphism) 및 다이내믹 펄스 애니메이션 |
-| **한글 / Word 엔진** | Python [`pyhwpx`](https://pypi.org/project/pyhwpx/) (한컴오피스 한글 & 뷰어 실시간 렌더러 모듈 자동 연동) |
-| **백엔드 제어 시스템** | PowerShell 7+ (`server.ps1`), VBScript 무음 숨김 스크립트, Custom Protocol (`pdftoolkit://`) |
-| **PDF 코어 처리** | [pdf-lib](https://pdf-lib.js.org/) (렌더/편집), [PDF.js](https://mozilla.github.io/pdf.js/) (비동기 화면 미리보기 엔진) |
-| **파일 파싱 / 압축** | [JSZip](https://stuk.github.io/jszip/), [FileSaver.js](https://github.com/nicktomlin/FileSaver.js), Pillow (.ico 렌더링) |
-| **타임아웃 보안** | 300초 무동작 절전 워치독 (Watchdog Asynchronous Polling) |
+| **프론트엔드 (UI/UX)** | HTML5, CSS3, Vanilla JavaScript (`index.html`, `styles.css`, `app.js`, `img_extract.js`) |
+| **세션 영속화** | 브라우저 `IndexedDB` + JSZip `.pdftk` 아카이브 (`session_manager.js`) |
+| **로컬 HTTP 서버** | Windows PowerShell 5.1 (`server.ps1`), VBScript 무음 런처, Custom Protocol (`pdftoolkit://`), 300초 워치독 |
+| **Windows 로컬 OCR** | WinRT `Windows.Media.Ocr.OcrEngine` & `Windows.Graphics.Imaging` (`local_ocr.ps1`) |
+| **문서 → PDF 변환** | Python `pyhwpx` (`hwp_to_pdf.py`), 한셀/Excel COM + `PyMuPDF` (`doc_converter.ps1`, `html_to_pdf.py`, Edge/Chrome headless 폴백) |
+| **PDF 코어 & 압축** | [pdf-lib](https://pdf-lib.js.org/), [PDF.js](https://mozilla.github.io/pdf.js/), [JSZip](https://stuk.github.io/jszip/), [FileSaver.js](https://github.com/nicktomlin/FileSaver.js), `pdf_extractor.js` |
 
-💡 모든 자바스크립트 및 PDF 조작 도구 모음은 폴더 내 `lib/` 디렉터리에 완전 번들링(Bundled)되어 있어 인터넷 차단 및 산간 폐쇄 환경에서도 **100% 오프라인 완전성**을 자랑합니다.
+💡 프론트엔드 라이브러리 전체가 `lib/` 디렉터리에 번들링되어 있어 인터넷과 단절된 환경에서도 동일하게 작동합니다.
 
 ---
 
-## 📁 프로젝트 폴더 구조 (v4.0.0)
+## 📁 프로젝트 폴더 구조 (v6.0)
 
-```
-PDF-Toolkit-4.0/
-├── 🚀 PDF_Toolkit_실행.bat            # 1순위 대표 바로 가동 런처 (무음 숨김 모드 연결)
-├── 🚀 PDF Toolkit v4 (아이콘 실행).lnk  # 윈도우 탐색기 최적화 기어 마크 바로가기
-├── index.html                       # 메인 인터랙션 웹 애플리케이션 DOM
-├── styles.css                       # 세련된 HSL 디자인 테마 및 펄스 상태등 스타일 모음
-├── app.js                           # 탭 상태, 파일 드래그, 백엔드 워치독 실시간 응답 로직
-├── manual.html                      # A4 출력 맞춤형 공식 사용자 가이드
-├── server.ps1                       # 로컬 HTTP API 및 레지스트리 맞춤 프로토콜 관리 엔진
-├── hwp_to_pdf.py                    # pyhwpx 기반 HWP/HWPX/Word ➔ PDF 고성능 변환 처리기
-├── run_hidden_server.vbs            # ASCII 안심 이식성 무음 실행 VBS 호스트
-├── PDF_Toolkit_숨김실행.vbs           # 시각적 바로 클릭용 윈도우 숨김 구동 스크립트
-├── Fix_HWP_Error.bat                # 한글 오피스 -regserver 관리자 권한 응급 해결사
-├── favicon.ico / favicon.png        # 기어 모양 웹앱 파비콘 및 탐색기 아이콘 리소스
-├── desktop.ini                      # 탐색기 상위 폴더 심볼 커스텀 리소스 파일
-├── lib/                             # 완전 번들링된 오픈소스 JS 코어 라이브러리 목록
-│   ├── pdf-lib.min.js / pdf.min.js
-│   └── jszip.min.js / FileSaver.min.js
+```text
+PDF-Toolkit-3.4/
+├── PDF_Toolkit_실행.bat                  # 대표 무음 숨김 실행 런처
+├── PDF Toolkit v6.0 (아이콘 실행).lnk     # 탐색기 전용 바로가기
+├── index.html                            # 메인 웹 애플리케이션 UI (7개 탭)
+├── styles.css                            # 메인 디자인 시스템 및 레이아웃
+├── app.js                                # 병합·분할·워터마크·프린트·변환·개인정보 가리기 로직
+├── session_manager.js                    # IndexedDB 자동 저장 및 .pdftk 내보내기/복원
+├── pdf_extractor.js / img_extract.js     # PDF 삽입 이미지 추출 코어 및 UI 컨트롤러
+├── img_extract.css                       # 이미지만 분리 탭 전용 스타일
+├── manual.html                           # A4 출력 맞춤형 사용자 설명서
+├── server.ps1                            # 로컬 HTTP API 서버 (/api/status, /api/convert-doc, /api/local-ocr)
+├── local_ocr.ps1                         # WinRT Windows.Media.Ocr 다방향/타일 OCR 엔진 모듈
+├── doc_converter.ps1                     # HWP/XLSX/CELL/MD/TXT/HTML 통합 PDF 변환 모듈
+├── hwp_to_pdf.py                         # pyhwpx 기반 HWP/HWPX -> PDF 변환 (1쪽 모아찍기 해제 지원)
+├── html_to_pdf.py                        # PyMuPDF 기반 MD/TXT/HTML -> PDF 변환기
+├── run_hidden_server.vbs                 # 무음 숨김 실행 VBS 호스트
+├── PDF_Toolkit_숨김실행.vbs               # 바로 실행용 VBS 스크립트
+├── Fix_HWP_Error.bat                     # 한글 오피스 -regserver 관리자 권한 복구 배치
+├── favicon.ico / favicon.png             # 앱 파비콘 및 탐색기 아이콘
+├── desktop.ini                           # 폴더 아이콘 설정
+├── lib/                                  # 오프라인 번들링 JS 라이브러리 (pdf-lib, pdf.js, JSZip, FileSaver)
 └── README.md
 ```
 
@@ -136,12 +146,12 @@ PDF-Toolkit-4.0/
 
 ## ⌨ 공통 단축키 및 조작법
 
-| 키패드 조작 | 기능 설명 |
+| 조작 | 기능 설명 |
 |:---:|---|
-| <kbd>클릭</kbd> | 항목 1개 단일 지정 |
-| <kbd>Ctrl</kbd> + <kbd>클릭</kbd> | 항목을 원하는 대로 골라 추가 선택하거나 개별 선택 해제 |
-| <kbd>Shift</kbd> + <kbd>클릭</kbd> | 시작 파일부터 끝 파일까지 다중 범위 한 번에 다발 지정 |
-| **드래그 앤 드롭** | 파일 리스트나 미리보기 페이지를 끌어 원하는 순서나 배치로 자유 이동 |
+| <kbd>클릭</kbd> | 항목 1개 단일 지정 / 미리보기 배율 확대(병합·개인정보 가리기) |
+| <kbd>Ctrl</kbd> + <kbd>클릭</kbd> | 항목 다중 선택 또는 개별 선택 해제 |
+| <kbd>Shift</kbd> + <kbd>클릭</kbd> | 시작 항목부터 끝 항목까지 범위 일괄 선택 |
+| **드래그 앤 드롭** | 파일 추가 및 페이지 순서 자유 이동 |
 
 ---
 

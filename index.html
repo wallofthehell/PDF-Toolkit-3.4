@@ -4,11 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="PDF 파일 병합, 분할, 회전 도구 - 브라우저에서 바로 사용하는 무료 PDF 편집기">
-    <title>PDF Toolkit v5.0 — HWP변환 · 병합 · 분할 · 워터마크 · 프린트변환 · 개인정보 가리기</title>
+    <title>PDF Toolkit v6.0 — HWP변환 · 병합 · 분할 · 워터마크 · 프린트변환 · 개인정보 가리기 · 이미지만 분리</title>
     <link rel="icon" href="favicon.ico" type="image/x-icon">
     <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
     <link rel="apple-touch-icon" href="favicon.png">
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="img_extract.css">
     <!-- PDF.js for rendering -->
     <script src="lib/pdf.min.js"></script>
     <!-- pdf-lib for manipulation -->
@@ -50,10 +51,38 @@
                 </div>
                 <div>
                     <h1 class="logo-text">PDF Toolkit</h1>
-                    <p class="logo-sub">v5.0 — 병합 · 분할 · 워터마크 · 프린트변환 · 개인정보 가리기</p>
+                    <p class="logo-sub">v6.0 — 병합 · 분할 · 워터마크 · 프린트변환 · 개인정보 가리기 · 이미지만 분리</p>
                 </div>
             </div>
+            <div class="session-toolbar" id="sessionToolbar">
+                <span class="session-status" id="sessionSaveStatus" title="브라우저 자동저장(IndexedDB) 상태">자동저장 대기</span>
+                <button type="button" class="btn-session" id="sessionSaveNowBtn" title="현재 작업을 브라우저에 즉시 임시저장합니다">
+                    <span>임시저장</span>
+                </button>
+                <button type="button" class="btn-session" id="sessionExportBtn" title="현재 작업 상태와 파일을 .pdftk 파일로 내보냅니다">
+                    <span>작업 파일 저장</span>
+                </button>
+                <button type="button" class="btn-session" id="sessionImportBtn" title=".pdftk 작업 파일을 불러와 이어서 작업합니다">
+                    <span>불러오기</span>
+                </button>
+                <button type="button" class="btn-session btn-session-danger" id="sessionClearAllBtn" title="브라우저에 저장된 임시저장 데이터를 모두 삭제합니다">
+                    <span>임시저장 삭제</span>
+                </button>
+                <input type="file" id="sessionImportInput" accept=".pdftk,.zip" class="hidden" hidden>
+            </div>
         </header>
+
+        <!-- Session Recovery Banner -->
+        <div class="session-recovery-banner hidden" id="sessionRecoveryBanner">
+            <div class="session-recovery-info">
+                <span class="session-recovery-badge">임시저장 복구 가능</span>
+                <span class="session-recovery-summary" id="sessionRecoverySummary">이전에 작업하던 내역이 있습니다.</span>
+            </div>
+            <div class="session-recovery-actions">
+                <button type="button" class="btn-sm-session btn-sm-session-primary" id="sessionRestoreBtn">이전 작업 이어하기</button>
+                <button type="button" class="btn-sm-session btn-sm-session-ghost" id="sessionDiscardBtn">삭제하고 새로 시작</button>
+            </div>
+        </div>
 
         <!-- Tab Navigation -->
         <nav class="tab-nav" id="tabNav">
@@ -94,7 +123,7 @@
                     <rect x="3" y="2" width="14" height="16" rx="2" stroke="currentColor" stroke-width="1.5"/>
                     <path d="M7 6H13M7 10H13M7 14H10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
                 </svg>
-                <span>HWP 변환</span>
+                <span>문서·HWP 변환</span>
             </button>
             <button class="tab-btn" data-tab="redact" id="tabRedact">
                 <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
@@ -102,6 +131,14 @@
                     <circle cx="10" cy="10" r="3" stroke="currentColor" stroke-width="1.5"/>
                 </svg>
                 <span>개인정보 가리기</span>
+            </button>
+            <button class="tab-btn" data-tab="imgextract" id="tabImgExtract">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                    <rect x="2.5" y="3" width="15" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                    <circle cx="7" cy="7.5" r="1.4" fill="currentColor"/>
+                    <path d="M3.5 14.5L7.5 10.5L10.5 13.5L13 11L16.5 14.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>이미지만 분리</span>
             </button>
         </nav>
 
@@ -122,11 +159,23 @@
                             </defs>
                         </svg>
                     </div>
-                    <p class="drop-text">PDF, 이미지, HWP/HWPX 파일을 여기에 드래그하거나</p>
+                    <p class="drop-text">PDF, 이미지, 문서(HWP·XLSX·CELL·MD·TXT·HTML) 파일을 여기에 드래그하거나</p>
                     <button class="btn-select" id="mergeSelectBtn">파일 선택</button>
-                    <p class="drop-hint">PDF, PNG, JPG, BMP, GIF, TIFF, WebP, HWP, HWPX 파일을 함께 선택할 수 있습니다</p>
-                    <input type="file" id="mergeFileInput" accept=".pdf,.png,.jpg,.jpeg,.bmp,.gif,.tiff,.tif,.webp,.hwp,.hwpx" multiple hidden>
+                    <p class="drop-hint">PDF, 이미지, HWP/HWPX, XLSX/XLS/CELL(인쇄영역 반영), MD, TXT, HTML 파일을 함께 선택할 수 있습니다</p>
+                    <input type="file" id="mergeFileInput" accept=".pdf,.png,.jpg,.jpeg,.bmp,.gif,.tiff,.tif,.webp,.hwp,.hwpx,.xlsx,.xls,.cell,.md,.markdown,.txt,.html,.htm" multiple hidden>
                 </div>
+            </div>
+
+            <!-- Empty-state Undo banner -->
+            <div class="undo-banner hidden" id="mergeEmptyUndoBanner">
+                <span>방금 파일 목록을 변경했습니다. 이전 상태로 복구할 수 있습니다.</span>
+                <button class="btn-text btn-undo" id="mergeEmptyUndoBtn" title="되돌리기 (Ctrl+Z)">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                        <path d="M3 6H10C12.2 6 14 7.8 14 10C14 12.2 12.2 14 10 14H5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                        <path d="M5.5 3.5L3 6L5.5 8.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    되돌리기 (Ctrl+Z)
+                </button>
             </div>
 
             <!-- File list -->
@@ -143,6 +192,12 @@
                         <span class="badge" id="mergeFileCount">0</span>
                     </h2>
                     <div class="section-actions">
+                        <button class="btn-icon btn-undo" id="mergeFileUndoBtn" title="실행 취소 / 되돌리기 (Ctrl+Z)" disabled>
+                            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                                <path d="M4 7H11C13.2 7 15 8.8 15 11C15 13.2 13.2 15 11 15H6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                <path d="M6.5 4.5L4 7L6.5 9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </button>
                         <button class="btn-icon" id="mergeSortAsc" title="이름 오름차순 정렬 (A→Z)">
                             <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
                                 <path d="M4 13V5M2 7L4 5L6 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -188,20 +243,52 @@
                         <span class="badge" id="mergePageCount">0</span>
                     </h2>
                     <div class="section-actions">
-                        <button class="btn-text" id="mergeRotateSelected" title="선택된 페이지 회전 (Ctrl+클릭으로 선택)">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                                <path d="M2 8C2 4.7 4.7 2 8 2C10.2 2 12.1 3.3 13 5.2M14 8C14 11.3 11.3 14 8 14C5.8 14 3.9 12.7 3 10.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                                <path d="M13 2V5.2H9.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <button class="btn-text btn-undo" id="mergeUndoBtn" title="이전 작업 되돌리기 (Ctrl+Z)" disabled>
+                            <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                                <path d="M3 6H10C12.2 6 14 7.8 14 10C14 12.2 12.2 14 10 14H5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                <path d="M5.5 3.5L3 6L5.5 8.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
-                            선택된 페이지 회전
+                            <span>되돌리기</span>
                         </button>
-                        <button class="btn-text" id="mergeRotateAll" title="전체 회전">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                                <path d="M2 8C2 4.7 4.7 2 8 2C10.2 2 12.1 3.3 13 5.2M14 8C14 11.3 11.3 14 8 14C5.8 14 3.9 12.7 3 10.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                                <path d="M13 2V5.2H9.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                            전체 90° 회전
-                        </button>
+                        <div class="rotate-toolbar">
+                            <select class="select-sm rotate-angle-select" id="mergeRotateAngle" title="회전 각도 선택">
+                                <option value="90" selected>90°</option>
+                                <option value="180">180°</option>
+                                <option value="270">270°</option>
+                            </select>
+                            <div class="rotate-btn-pair" role="group" aria-label="선택 페이지 회전">
+                                <button class="btn-text btn-rotate" id="mergeRotateSelectedCCW" title="선택된 페이지 반시계(역방향) 회전 (Ctrl+클릭으로 선택)">
+                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                                        <path d="M5 6.5C5.7 4 8 2.2 10.6 2.5C13.3 2.8 15 5.1 14.8 7.8C14.5 10.4 12.2 12.2 9.6 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                        <path d="M3.5 3.8L4.8 7L8 5.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                    <span>선택 ↺</span>
+                                </button>
+                                <button class="btn-text btn-rotate" id="mergeRotateSelected" title="선택된 페이지 시계(정방향) 회전 (Ctrl+클릭으로 선택)">
+                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                                        <path d="M11 6.5C10.3 4 8 2.2 5.4 2.5C2.7 2.8 1 5.1 1.2 7.8C1.5 10.4 3.8 12.2 6.4 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                        <path d="M12.5 3.8L11.2 7L8 5.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                    <span>선택 ↻</span>
+                                </button>
+                            </div>
+                            <div class="rotate-btn-pair" role="group" aria-label="전체 페이지 회전">
+                                <button class="btn-text btn-rotate" id="mergeRotateAllCCW" title="전체 페이지 반시계(역방향) 회전">
+                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                                        <path d="M5 6.5C5.7 4 8 2.2 10.6 2.5C13.3 2.8 15 5.1 14.8 7.8C14.5 10.4 12.2 12.2 9.6 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                        <path d="M3.5 3.8L4.8 7L8 5.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                    <span>전체 ↺</span>
+                                </button>
+                                <button class="btn-text btn-rotate" id="mergeRotateAll" title="전체 페이지 시계(정방향) 회전">
+                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                                        <path d="M11 6.5C10.3 4 8 2.2 5.4 2.5C2.7 2.8 1 5.1 1.2 7.8C1.5 10.4 3.8 12.2 6.4 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                        <path d="M12.5 3.8L11.2 7L8 5.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                    <span>전체 ↻</span>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="pages-grid" id="mergePagesGrid">
@@ -247,6 +334,55 @@
                 </div>
             </div>
 
+            <!-- Merge quality / size optimization bar -->
+            <div class="quality-control-bar hidden" id="mergeQualityBar">
+                <div class="quality-group">
+                    <label class="action-label" for="mergeQualityMode">용량/해상도:</label>
+                    <select class="select-sm" id="mergeQualityMode">
+                        <option value="original" selected>원본 유지 (무손실)</option>
+                        <option value="dpi">DPI 지정 압축</option>
+                        <option value="target">목표 용량 지정</option>
+                        <option value="percent">원본 대비 비율(%)</option>
+                    </select>
+                </div>
+                <div class="quality-group hidden" id="mergeDpiControls">
+                    <label class="action-label" for="mergeOutDpi">DPI:</label>
+                    <select class="select-sm" id="mergeOutDpi">
+                        <option value="72">72 DPI (초경량)</option>
+                        <option value="96">96 DPI (웹용)</option>
+                        <option value="120">120 DPI (경량)</option>
+                        <option value="150" selected>150 DPI (표준)</option>
+                        <option value="200">200 DPI (선명)</option>
+                        <option value="300">300 DPI (고화질)</option>
+                    </select>
+                    <label class="action-label" for="mergeOutJpgQuality">화질:</label>
+                    <select class="select-sm" id="mergeOutJpgQuality">
+                        <option value="60">60%</option>
+                        <option value="72">72%</option>
+                        <option value="82" selected>82%</option>
+                        <option value="90">90%</option>
+                        <option value="95">95%</option>
+                    </select>
+                </div>
+                <div class="quality-group hidden" id="mergeTargetControls">
+                    <label class="action-label" for="mergeTargetSize">목표:</label>
+                    <input type="number" class="quality-num-input" id="mergeTargetSize" min="0.1" step="0.5" value="5">
+                    <select class="select-sm" id="mergeTargetUnit">
+                        <option value="MB" selected>MB</option>
+                        <option value="KB">KB</option>
+                    </select>
+                </div>
+                <div class="quality-group hidden" id="mergePercentControls">
+                    <label class="action-label" for="mergeTargetPercent">비율:</label>
+                    <input type="number" class="quality-num-input" id="mergeTargetPercent" min="10" max="95" step="5" value="50">
+                    <span class="quality-unit">%</span>
+                    <button type="button" class="quality-preset-btn" data-merge-pct="25">25%</button>
+                    <button type="button" class="quality-preset-btn" data-merge-pct="50">50%</button>
+                    <button type="button" class="quality-preset-btn" data-merge-pct="75">75%</button>
+                </div>
+                <span class="quality-hint" id="mergeQualityHint">원본 벡터·텍스트 품질 그대로 병합합니다.</span>
+            </div>
+
             <!-- Merge action -->
             <div class="action-bar hidden" id="mergeActionBar">
                 <div class="action-info">
@@ -286,6 +422,18 @@
                 </div>
             </div>
 
+            <!-- Empty-state Undo banner for Split -->
+            <div class="undo-banner hidden" id="splitEmptyUndoBanner">
+                <span>방금 파일을 제거하거나 교체했습니다. 이전 상태로 복구할 수 있습니다.</span>
+                <button class="btn-text btn-undo" id="splitEmptyUndoBtn" title="되돌리기 (Ctrl+Z)">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                        <path d="M3 6H10C12.2 6 14 7.8 14 10C14 12.2 12.2 14 10 14H5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                        <path d="M5.5 3.5L3 6L5.5 8.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    되돌리기 (Ctrl+Z)
+                </button>
+            </div>
+
             <!-- Split file info -->
             <div class="file-info-bar hidden" id="splitFileInfo">
                 <div class="file-info-left">
@@ -321,6 +469,13 @@
                         <span class="badge" id="splitPageCount">0</span>
                     </h2>
                     <div class="section-actions">
+                        <button class="btn-text btn-undo" id="splitUndoBtn" title="이전 작업 되돌리기 (Ctrl+Z)" disabled>
+                            <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                                <path d="M3 6H10C12.2 6 14 7.8 14 10C14 12.2 12.2 14 10 14H5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                <path d="M5.5 3.5L3 6L5.5 8.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <span>되돌리기</span>
+                        </button>
                         <button class="btn-text" id="splitSelectAll" title="전체 선택">
                             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                                 <rect x="1" y="1" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/>
@@ -328,18 +483,99 @@
                             </svg>
                             전체 선택
                         </button>
-                        <button class="btn-text" id="splitRotateAll" title="전체 회전">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                                <path d="M2 8C2 4.7 4.7 2 8 2C10.2 2 12.1 3.3 13 5.2M14 8C14 11.3 11.3 14 8 14C5.8 14 3.9 12.7 3 10.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                                <path d="M13 2V5.2H9.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                            선택 90° 회전
-                        </button>
+                        <div class="rotate-toolbar">
+                            <select class="select-sm rotate-angle-select" id="splitRotateAngle" title="회전 각도 선택">
+                                <option value="90" selected>90°</option>
+                                <option value="180">180°</option>
+                                <option value="270">270°</option>
+                            </select>
+                            <div class="rotate-btn-pair" role="group" aria-label="선택 페이지 회전">
+                                <button class="btn-text btn-rotate" id="splitRotateSelectedCCW" title="선택된 페이지 반시계(역방향) 회전">
+                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                                        <path d="M5 6.5C5.7 4 8 2.2 10.6 2.5C13.3 2.8 15 5.1 14.8 7.8C14.5 10.4 12.2 12.2 9.6 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                        <path d="M3.5 3.8L4.8 7L8 5.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                    <span>선택 ↺</span>
+                                </button>
+                                <button class="btn-text btn-rotate" id="splitRotateAll" title="선택된 페이지 시계(정방향) 회전">
+                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                                        <path d="M11 6.5C10.3 4 8 2.2 5.4 2.5C2.7 2.8 1 5.1 1.2 7.8C1.5 10.4 3.8 12.2 6.4 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                        <path d="M12.5 3.8L11.2 7L8 5.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                    <span>선택 ↻</span>
+                                </button>
+                            </div>
+                            <div class="rotate-btn-pair" role="group" aria-label="전체 페이지 회전">
+                                <button class="btn-text btn-rotate" id="splitRotateAllPagesCCW" title="전체 페이지 반시계(역방향) 회전">
+                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                                        <path d="M5 6.5C5.7 4 8 2.2 10.6 2.5C13.3 2.8 15 5.1 14.8 7.8C14.5 10.4 12.2 12.2 9.6 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                        <path d="M3.5 3.8L4.8 7L8 5.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                    <span>전체 ↺</span>
+                                </button>
+                                <button class="btn-text btn-rotate" id="splitRotateAllPagesCW" title="전체 페이지 시계(정방향) 회전">
+                                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                                        <path d="M11 6.5C10.3 4 8 2.2 5.4 2.5C2.7 2.8 1 5.1 1.2 7.8C1.5 10.4 3.8 12.2 6.4 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                        <path d="M12.5 3.8L11.2 7L8 5.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                    <span>전체 ↻</span>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="pages-grid" id="splitPagesGrid">
                     <!-- Populated by JS -->
                 </div>
+            </div>
+
+            <!-- Split quality / size optimization bar -->
+            <div class="quality-control-bar hidden" id="splitQualityBar">
+                <div class="quality-group">
+                    <label class="action-label" for="splitQualityMode">PDF 용량/해상도:</label>
+                    <select class="select-sm" id="splitQualityMode">
+                        <option value="original" selected>원본 유지 (무손실)</option>
+                        <option value="dpi">DPI 지정 압축</option>
+                        <option value="target">목표 용량 지정</option>
+                        <option value="percent">원본 대비 비율(%)</option>
+                    </select>
+                </div>
+                <div class="quality-group hidden" id="splitDpiControls">
+                    <label class="action-label" for="splitOutDpi">DPI:</label>
+                    <select class="select-sm" id="splitOutDpi">
+                        <option value="72">72 DPI (초경량)</option>
+                        <option value="96">96 DPI (웹용)</option>
+                        <option value="120">120 DPI (경량)</option>
+                        <option value="150" selected>150 DPI (표준)</option>
+                        <option value="200">200 DPI (선명)</option>
+                        <option value="300">300 DPI (고화질)</option>
+                    </select>
+                    <label class="action-label" for="splitOutJpgQuality">화질:</label>
+                    <select class="select-sm" id="splitOutJpgQuality">
+                        <option value="60">60%</option>
+                        <option value="72">72%</option>
+                        <option value="82" selected>82%</option>
+                        <option value="90">90%</option>
+                        <option value="95">95%</option>
+                    </select>
+                </div>
+                <div class="quality-group hidden" id="splitTargetControls">
+                    <label class="action-label" for="splitTargetSize">목표:</label>
+                    <input type="number" class="quality-num-input" id="splitTargetSize" min="0.1" step="0.5" value="2">
+                    <select class="select-sm" id="splitTargetUnit">
+                        <option value="MB" selected>MB</option>
+                        <option value="KB">KB</option>
+                    </select>
+                </div>
+                <div class="quality-group hidden" id="splitPercentControls">
+                    <label class="action-label" for="splitTargetPercent">비율:</label>
+                    <input type="number" class="quality-num-input" id="splitTargetPercent" min="10" max="95" step="5" value="50">
+                    <span class="quality-unit">%</span>
+                    <button type="button" class="quality-preset-btn" data-split-pct="25">25%</button>
+                    <button type="button" class="quality-preset-btn" data-split-pct="50">50%</button>
+                    <button type="button" class="quality-preset-btn" data-split-pct="75">75%</button>
+                </div>
+                <span class="quality-hint" id="splitQualityHint">원본 벡터·텍스트 품질 그대로 추출합니다.</span>
             </div>
 
             <!-- Split options and action -->
@@ -350,6 +586,19 @@
                         <button class="format-btn active" data-format="pdf">PDF</button>
                         <button class="format-btn" data-format="png">PNG</button>
                         <button class="format-btn" data-format="jpeg">JPEG</button>
+                    </div>
+                    <div class="chunk-group" id="splitChunkGroup" title="선택한 페이지를 몇 쪽씩 묶어 개별 PDF 파일로 저장할지 지정합니다 (1 = 1쪽씩)">
+                        <label class="action-label" for="splitChunkSize">분할 단위:</label>
+                        <input type="number" class="split-chunk-input" id="splitChunkSize" min="1" max="999" step="1" value="1">
+                        <span class="action-label">쪽씩</span>
+                        <div class="chunk-presets">
+                            <button type="button" class="quality-preset-btn active" data-split-chunk="1">1</button>
+                            <button type="button" class="quality-preset-btn" data-split-chunk="2">2</button>
+                            <button type="button" class="quality-preset-btn" data-split-chunk="3">3</button>
+                            <button type="button" class="quality-preset-btn" data-split-chunk="5">5</button>
+                            <button type="button" class="quality-preset-btn" data-split-chunk="10">10</button>
+                        </div>
+                        <span class="split-chunk-preview" id="splitChunkPreview"></span>
                     </div>
                     <div class="scale-group hidden" id="splitScaleGroup">
                         <label class="action-label">해상도:</label>
@@ -634,7 +883,7 @@
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="opacity:0.7;">
                         <path d="M13 10V3L4 14h7v7l9-11h-7z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
-                    <span>한글(HWP) 백그라운드 변환 서버 상태:</span>
+                    <span>한글(HWP) · 문서 로컬 변환 서버 상태:</span>
                 </div>
                 <div class="status-right">
                     <div id="hwpServerBadge" class="server-badge status-off" title="클릭하면 서버 다시 켜기를 시도합니다" style="cursor:pointer;">
@@ -642,6 +891,15 @@
                         <span id="hwpServerStatusText">변환서버 OFF</span>
                     </div>
                 </div>
+            </div>
+
+            <!-- Document conversion options -->
+            <div class="hwp-option-bar">
+                <label class="hwp-option-check" for="hwpForceSinglePage">
+                    <input type="checkbox" id="hwpForceSinglePage" checked>
+                    <span>HWP/HWPX 모아 찍기(2쪽/4쪽) 해제 — 항상 1쪽씩 강제 변환</span>
+                </label>
+                <span class="hwp-option-note">XLSX·CELL 파일은 설정된 인쇄 영역(Print Area)을 기준으로 인쇄형 PDF로 변환됩니다.</span>
             </div>
 
             <!-- Server Offline Guidance Banner (Shown only when server is OFF) -->
@@ -657,7 +915,7 @@
                     <div class="step-box">
                         <span class="step-num">해결법</span>
                         <div class="step-desc">
-                            현재 폴더에 있는 <strong style="color:#60a5fa; font-weight:700;">PDF_Toolkit_실행.bat</strong> (또는 <strong style="color:#60a5fa; font-weight:700;">PDF Toolkit v5 실행 아이콘</strong>)을 더블클릭해서 실행해 주세요!<br>
+                            현재 폴더에 있는 <strong style="color:#60a5fa; font-weight:700;">PDF_Toolkit_실행.bat</strong> (또는 <strong style="color:#60a5fa; font-weight:700;">PDF Toolkit v6.0 실행 아이콘</strong>)을 더블클릭해서 실행해 주세요!<br>
                             <span style="font-size:0.82rem; color:#94a3b8;">💡 실행 즉시 검은 도스창 없이 자동으로 켜지며 상단 상태등이 녹색(ON)으로 전환됩니다.</span>
                         </div>
                     </div>
@@ -687,11 +945,23 @@
                             </defs>
                         </svg>
                     </div>
-                    <p class="drop-text">HWP/HWPX 파일을 여기에 드래그하거나</p>
+                    <p class="drop-text">HWP/HWPX · XLSX/CELL · MD · TXT · HTML 파일을 여기에 드래그하거나</p>
                     <button class="btn-select" id="hwpSelectBtn">파일 선택</button>
-                    <p class="drop-hint">여러 개의 한글(.hwp, .hwpx) 파일을 함께 선택할 수 있습니다</p>
-                    <input type="file" id="hwpFileInput" accept=".hwp,.hwpx" multiple hidden>
+                    <p class="drop-hint">한글(.hwp, .hwpx), 스프레드시트(.xlsx, .xls, .cell 인쇄영역 반영), 마크다운(.md), 텍스트(.txt), HTML 파일을 PDF로 변환합니다</p>
+                    <input type="file" id="hwpFileInput" accept=".hwp,.hwpx,.xlsx,.xls,.cell,.md,.markdown,.txt,.html,.htm" multiple hidden>
                 </div>
+            </div>
+
+            <!-- Empty-state Undo banner -->
+            <div class="undo-banner hidden" id="mergeEmptyUndoBanner">
+                <span>방금 파일 목록을 변경했습니다. 이전 상태로 복구할 수 있습니다.</span>
+                <button class="btn-text btn-undo" id="mergeEmptyUndoBtn" title="되돌리기 (Ctrl+Z)">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                        <path d="M3 6H10C12.2 6 14 7.8 14 10C14 12.2 12.2 14 10 14H5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                        <path d="M5.5 3.5L3 6L5.5 8.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    되돌리기 (Ctrl+Z)
+                </button>
             </div>
 
             <!-- File list -->
@@ -813,12 +1083,13 @@
                                 </svg>
                                 텍스트 검출
                             </button>
-                            <button class="btn-primary" id="rdOcrDetectBtn" style="background:linear-gradient(135deg,#b91c1c,#dc2626)">
+                            <button class="btn-primary" id="rdLocalOcrBtn" title="Windows 내장 OCR로 스캔·필기 문서의 개인정보 후보와 좌표를 로컬에서 검출합니다" style="background:linear-gradient(135deg,#0284c7,#0ea5e9)">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="margin-right:6px">
-                                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" stroke="currentColor" stroke-width="1.5"/>
-                                    <path d="M12 8v4l3 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                    <path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M4 17v2a1 1 0 001 1h2M17 20h2a1 1 0 001-1v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                    <rect x="7" y="8" width="10" height="8" rx="1" stroke="currentColor" stroke-width="1.6"/>
+                                    <path d="M9.5 11h5M9.5 13.5h3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
                                 </svg>
-                                AI(LLM) OCR 검출
+                                윈도우 OCR 검출
                             </button>
                         </div>
                     </div>
@@ -834,51 +1105,22 @@
                         <label><input type="checkbox" value="account" checked> 계좌번호</label>
                         <label><input type="checkbox" value="health" checked> 건강보험번호</label>
                     </div>
-                </div>
-
-                <!-- LLM Settings Card -->
-                <div class="rd-options-card rd-llm-card" id="rdLlmCard">
-                    <div class="rd-llm-header" id="rdLlmToggle" style="cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 0">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" stroke="currentColor" stroke-width="1.5"/>
-                            <path d="M9 9h6M9 12h6M9 15h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                        </svg>
-                        <strong>LLM 설정 (AI OCR 연동)</strong>
-                        <span id="rdLlmStatus" class="badge" style="font-size:0.7rem">미연결</span>
-                        <span style="margin-left:auto;font-size:0.8rem;color:var(--text-muted)">▼ 펼치기</span>
-                    </div>
-                    <div id="rdLlmBody" class="hidden" style="display:none;flex-direction:column;gap:10px;padding-top:10px;border-top:1px solid var(--border-subtle)">
-                        <div style="display:flex;gap:8px;flex-wrap:wrap">
-                            <div style="flex:1;min-width:200px">
-                                <label style="font-size:0.8rem;color:var(--text-muted)">API Base URL</label>
-                                <input type="text" id="rdLlmUrl" class="rd-input" placeholder="https://ai.moel.go.kr" value="https://ai.moel.go.kr" style="width:100%;margin-top:4px">
-                            </div>
-                            <div style="flex:1;min-width:200px">
-                                <label style="font-size:0.8rem;color:var(--text-muted)">API 엔드포인트</label>
-                                <input type="text" id="rdLlmEndpoint" class="rd-input" placeholder="/api/llm" value="/api/llm" style="width:100%;margin-top:4px">
-                            </div>
-                        </div>
-                        <div style="display:flex;gap:8px;flex-wrap:wrap">
-                            <div style="flex:1;min-width:200px">
-                                <label style="font-size:0.8rem;color:var(--text-muted)">모델명</label>
-                                <select id="rdLlmModelSelect" class="rd-input" style="width:100%;margin-top:4px">
-                                    <option value="빠른 모델">빠른 모델</option>
-                                    <option value="빠른 모델 플러스">빠른 모델 플러스</option>
-                                    <option value="생각하는 모델 터보">생각하는 모델 터보</option>
-                                    <option value="생각하는 모델 플러스" selected>생각하는 모델 플러스</option>
-                                    <option value="__custom__">직접 입력...</option>
-                                </select>
-                                <input type="text" id="rdLlmModelCustom" class="rd-input hidden" placeholder="모델명 직접 입력" style="width:100%;margin-top:4px">
-                            </div>
-                            <div style="flex:1;min-width:200px">
-                                <label style="font-size:0.8rem;color:var(--text-muted)">API 키</label>
-                                <input type="password" id="rdLlmApiKey" class="rd-input" placeholder="API 키 입력" style="width:100%;margin-top:4px">
-                            </div>
-                        </div>
-                        <div style="display:flex;gap:8px;justify-content:flex-end">
-                            <button class="btn-text" id="rdLlmTestBtn" style="color:#ef4444">연결 테스트</button>
-                            <button class="btn-text" id="rdLlmSaveBtn" style="color:#22c55e">💾 설정 저장</button>
-                        </div>
+                    <div class="rd-ocr-options-row">
+                        <span class="rd-ocr-label">윈도우 OCR 옵션</span>
+                        <select id="rdOcrScope" class="rd-input rd-ocr-select" title="OCR 검출 범위">
+                            <option value="all" selected>전체 페이지</option>
+                            <option value="current">현재 페이지만</option>
+                        </select>
+                        <select id="rdOcrPreset" class="rd-input rd-ocr-select" title="OCR 정밀도 프리셋 (초정밀: 90°/180°/270° 회전 + 작은 글씨 타일 분할 확대)">
+                            <option value="ultra" selected>초정밀 (추천 · 4방향 회전 + 작은 글씨 분할)</option>
+                            <option value="standard">표준 (작은 글씨 분할 · 정방향)</option>
+                            <option value="fast">빠름 (200 DPI · 정방향만)</option>
+                        </select>
+                        <label class="rd-ocr-toggle" title="체크섬 완화, 유사 문자 보정 및 키워드 옆 필기 값까지 후보로 검출합니다">
+                            <input type="checkbox" id="rdOcrRelaxed" checked>
+                            완화 매칭 (추천 · 필기/오인식 후보 포함)
+                        </label>
+                        <span id="rdOcrEngineBadge" class="rd-ocr-badge">로컬 오프라인</span>
                     </div>
                 </div>
 
@@ -891,6 +1133,26 @@
                                 <button class="btn-icon" id="rdPrevPage"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                                 <span id="rdPageInfo">1 / 1</span>
                                 <button class="btn-icon" id="rdNextPage"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M9 18l6-6-6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                            </div>
+                            <div class="rd-zoom-controls">
+                                <button class="btn-icon btn-sm-zoom" id="rdZoomOut" title="축소 (Ctrl+휠 아래)">
+                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                                </button>
+                                <select class="select-sm rd-zoom-select" id="rdZoomSelect" title="미리보기 화면 배율">
+                                    <option value="fit">너비 맞춤</option>
+                                    <option value="0.5">50%</option>
+                                    <option value="0.75">75%</option>
+                                    <option value="1" selected>100%</option>
+                                    <option value="1.25">125%</option>
+                                    <option value="1.5">150%</option>
+                                    <option value="2">200%</option>
+                                    <option value="2.5">250%</option>
+                                    <option value="3">300%</option>
+                                </select>
+                                <button class="btn-icon btn-sm-zoom" id="rdZoomIn" title="확대 (Ctrl+휠 위)">
+                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 3V13M3 8H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                                </button>
+                                <button class="btn-text btn-zoom-reset" id="rdZoomReset" title="기본 배율 (100%)">100%</button>
                             </div>
                             <div class="rd-modes">
                                 <button class="btn-text active" id="rdModeSelect">선택 모드</button>
@@ -947,6 +1209,217 @@
             </div>
         </section>
 
+        <!-- Image Extract Section (Integrated "이미지만 분리") -->
+        <section class="tab-content" id="imgExtractSection">
+            <div class="ie-intro-bar">
+                <span class="ie-intro-desc">재압축 없이 PDF 내부의 원본 이미지(JPEG · PNG · JP2 · TIFF)와 첨부파일을 추출하고, 이미지 제거 경량 PDF도 생성합니다.</span>
+                <div class="header-stats-pill" id="ieHeaderStatsPill">
+                    <span class="status-dot"></span>
+                    <span id="ieHeaderStatsText">100% 로컬 처리 · 원본 화질 무손실 추출</span>
+                </div>
+            </div>
+
+            <!-- Drop Zone -->
+            <div class="drop-zone" id="ieDropZone">
+                <div class="drop-zone-inner">
+                    <div class="drop-icon">
+                        <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
+                            <circle cx="28" cy="28" r="26" stroke="url(#ieDropGrad)" stroke-width="2" stroke-dasharray="6 4" opacity="0.5"/>
+                            <path d="M28 18V38M18 28H38" stroke="url(#ieDropGrad)" stroke-width="2.5" stroke-linecap="round"/>
+                            <defs>
+                                <linearGradient id="ieDropGrad" x1="0" y1="0" x2="56" y2="56">
+                                    <stop stop-color="#5BA3E6"/>
+                                    <stop offset="1" stop-color="#8EC8FF"/>
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
+                    <p class="drop-text">이미지를 추출할 PDF 또는 ZIP 파일을 여기에 드래그하거나</p>
+                    <button type="button" class="btn-select" id="ieSelectFileBtn">파일 선택</button>
+                    <p class="drop-hint">재압축 없이 PDF 내부의 JPEG · PNG · JP2 · TIFF 이미지 스트림과 첨부파일을 즉시 추출합니다 (다중 선택 지원)</p>
+                    <input type="file" id="ieFileInput" accept=".pdf,.zip" multiple hidden>
+                </div>
+            </div>
+
+            <!-- Uploaded Source Files -->
+            <div class="file-list-section hidden" id="ieFileListSection">
+                <div class="section-header">
+                    <h2 class="section-title">
+                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                            <rect x="2" y="2" width="6" height="6" rx="1" fill="currentColor" opacity="0.4"/>
+                            <rect x="10" y="2" width="6" height="6" rx="1" fill="currentColor" opacity="0.6"/>
+                            <rect x="2" y="10" width="6" height="6" rx="1" fill="currentColor" opacity="0.8"/>
+                            <rect x="10" y="10" width="6" height="6" rx="1" fill="currentColor"/>
+                        </svg>
+                        대상 파일
+                        <span class="badge" id="ieSourceFileCount">0</span>
+                    </h2>
+                    <div class="section-actions">
+                        <button type="button" class="btn-icon" id="ieAddMoreBtn" title="파일 추가">
+                            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                                <path d="M9 3V15M3 9H15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                        </button>
+                        <button type="button" class="btn-icon btn-danger" id="ieClearAllBtn" title="전체 초기화">
+                            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                                <path d="M4 5H14M7 5V3H11V5M6 5V15H12V5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="file-items" id="ieSourceFileItems"></div>
+            </div>
+
+            <!-- Filter & Naming Control Bar -->
+            <div class="controls-stack hidden" id="ieControlsStack">
+                <div class="quality-control-bar filter-bar">
+                    <div class="quality-group">
+                        <span class="action-label">파일 유형:</span>
+                        <div class="type-chips" id="ieTypeFilterChips">
+                            <button type="button" class="chip-btn active" data-type="all">전체 <span class="chip-count" id="ieCountAll">0</span></button>
+                            <button type="button" class="chip-btn" data-type="jpg">JPG <span class="chip-count" id="ieCountJpg">0</span></button>
+                            <button type="button" class="chip-btn" data-type="png">PNG <span class="chip-count" id="ieCountPng">0</span></button>
+                            <button type="button" class="chip-btn" data-type="jp2">JP2 <span class="chip-count" id="ieCountJp2">0</span></button>
+                            <button type="button" class="chip-btn" data-type="tif">TIF <span class="chip-count" id="ieCountTif">0</span></button>
+                            <button type="button" class="chip-btn" data-type="other">첨부/기타 <span class="chip-count" id="ieCountOther">0</span></button>
+                        </div>
+                    </div>
+                    <div class="quality-group">
+                        <label class="action-label" for="ieMinSizeFilter">크기 필터:</label>
+                        <select class="select-sm" id="ieMinSizeFilter">
+                            <option value="all" selected>모두 표시</option>
+                            <option value="px100">100px 이상</option>
+                            <option value="px300">300px 이상</option>
+                            <option value="kb100">100 KB 이상</option>
+                            <option value="mb1">1 MB 이상</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="quality-control-bar naming-bar">
+                    <div class="quality-group naming-checks">
+                        <span class="action-label">파일명 규칙:</span>
+                        <label class="check-option" title="XMP, EXIF, IPTC, 첨부파일명, 의미있는 리소스명 등에서 원본 파일명을 추정합니다">
+                            <input type="checkbox" id="ieOptInferNames" checked>
+                            <span>원본 파일명 추정</span>
+                        </label>
+                        <label class="check-option" title="페이지에 단 하나의 주 이미지가 있을 때 PDF 책갈피(북마크) 제목을 파일명으로 사용합니다">
+                            <input type="checkbox" id="ieOptUseBookmarks" checked>
+                            <span>북마크 추정 포함</span>
+                        </label>
+                        <label class="check-option" title="PDF 내 여러 쪽에서 동일한 이미지 리소스를 재사용할 때 1개만 유지합니다">
+                            <input type="checkbox" id="ieOptDeduplicate" checked>
+                            <span>중복 리소스 제외</span>
+                        </label>
+                    </div>
+                    <div class="quality-group">
+                        <label class="action-label" for="ieSerialFormatSelect">추정 불가 시 일련번호:</label>
+                        <select class="select-sm" id="ieSerialFormatSelect">
+                            <option value="full" selected>{원본PDF}_p001_01</option>
+                            <option value="short">p001_01</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Extracted Items Grid / List -->
+            <div class="pages-section hidden" id="ieItemsSection">
+                <div class="section-header">
+                    <h2 class="section-title">
+                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                            <rect x="1" y="1" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2"/>
+                            <rect x="10" y="1" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2"/>
+                            <rect x="1" y="10" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2"/>
+                            <rect x="10" y="10" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2"/>
+                        </svg>
+                        추출된 이미지 · 파일
+                        <span class="badge" id="ieVisibleItemCount">0</span>
+                    </h2>
+                    <div class="section-actions">
+                        <label class="action-label" for="ieSortSelect">정렬:</label>
+                        <select class="select-sm" id="ieSortSelect">
+                            <option value="order" selected>쪽·등장순</option>
+                            <option value="size">용량 큰 순</option>
+                            <option value="res">해상도 큰 순</option>
+                            <option value="name">파일명순</option>
+                        </select>
+                        <div class="format-selector view-toggle" id="ieViewToggle">
+                            <button type="button" class="format-btn active" data-view="grid" title="카드 보기">카드</button>
+                            <button type="button" class="format-btn" data-view="list" title="목록 보기">목록</button>
+                        </div>
+                        <button type="button" class="btn-text" id="ieToggleSelectAllBtn">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                <rect x="1" y="1" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                                <path d="M4 8L7 11L12 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <span id="ieToggleSelectAllText">전체 해제</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pages-grid" id="ieItemsGrid"></div>
+
+                <div class="items-table-wrap hidden" id="ieItemsTableWrap">
+                    <table class="items-table">
+                        <thead>
+                            <tr>
+                                <th style="width:42px"><input type="checkbox" id="ieTableSelectAllCheck" checked></th>
+                                <th style="width:54px">미리보기</th>
+                                <th>저장 파일명 (클릭하여 수정 가능)</th>
+                                <th style="width:105px">추정 근거</th>
+                                <th style="width:70px">형식</th>
+                                <th style="width:95px">위치</th>
+                                <th style="width:110px">해상도</th>
+                                <th style="width:88px">용량</th>
+                                <th style="width:86px">작업</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ieItemsTableBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="empty-filter-state hidden" id="ieEmptyFilterState">
+                    현재 필터 조건에 맞는 항목이 없습니다. 필터를 변경해 보세요.
+                </div>
+            </div>
+
+            <!-- Action Bar -->
+            <div class="action-bar hidden" id="ieActionBar">
+                <div class="action-info">
+                    <span id="ieActionInfoText">선택 0개 · 총 0 B</span>
+                </div>
+                <div class="action-btns">
+                    <label class="check-option subfolder-opt hidden" id="ieSubfolderOptWrap" title="여러 파일을 올렸을 때 원본 파일명 폴더별로 정리해 저장합니다">
+                        <input type="checkbox" id="ieOptSubfolders">
+                        <span>파일별 하위 폴더</span>
+                    </label>
+                    <label class="check-option hidden" id="ieIncludeStrippedOptWrap" title="ZIP 또는 폴더 저장 시 선택된 이미지가 제거된 경량 PDF도 함께 저장합니다">
+                        <input type="checkbox" id="ieOptIncludeStrippedPdf">
+                        <span>ZIP에 이미지 제거 PDF 포함</span>
+                    </label>
+                    <button type="button" class="btn-secondary hidden" id="ieDownloadStrippedPdfBtn" title="텍스트·표·책갈피·쪽 번호는 유지하고 선택한 이미지만 제거한 경량 PDF를 별도로 저장합니다">
+                        <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+                            <path d="M5 2.5h7l4 4V17a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 014 17V4A1.5 1.5 0 015.5 2.5z" stroke="currentColor" stroke-width="1.5"/>
+                            <path d="M7.5 12.5h5M7.5 9.5h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                        </svg>
+                        <span>이미지 제거 PDF 저장</span>
+                    </button>
+                    <button type="button" class="btn-secondary hidden" id="ieSaveDirBtn" title="ZIP 압축 없이 지정한 폴더에 바로 고속 저장합니다">
+                        <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+                            <path d="M2.5 5.5A1.5 1.5 0 014 4h4l1.5 2H16a1.5 1.5 0 011.5 1.5v7A1.5 1.5 0 0116 16H4a1.5 1.5 0 01-1.5-1.5v-9z" stroke="currentColor" stroke-width="1.5"/>
+                        </svg>
+                        <span>폴더에 바로 저장</span>
+                    </button>
+                    <button type="button" class="btn-primary btn-lg" id="ieDownloadZipBtn">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                            <path d="M10 3V13M6 9L10 13L14 9M4 16H16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span id="ieDownloadZipLabel">ZIP 일괄 다운로드</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
         <!-- Footer Credits -->
         <footer class="app-footer">
             <p>Created by <strong>Seongwon Yun(L.I.)</strong> &copy; 2026</p>
@@ -982,6 +1455,27 @@
             </div>
             <div class="modal-footer">
                 <span class="modal-page-info" id="previewPageInfo">1 / 1</span>
+                <div class="modal-zoom-controls">
+                    <button class="btn-icon btn-sm-zoom" id="previewZoomOut" title="축소 (- / Ctrl+휠)">
+                        <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M3 8H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                    </button>
+                    <select class="select-sm preview-zoom-select" id="previewZoomSelect" title="미리보기 화면 배율">
+                        <option value="fit" selected>창 맞춤</option>
+                        <option value="width">너비 맞춤</option>
+                        <option value="0.5">50%</option>
+                        <option value="0.75">75%</option>
+                        <option value="1">100%</option>
+                        <option value="1.25">125%</option>
+                        <option value="1.5">150%</option>
+                        <option value="2">200%</option>
+                        <option value="2.5">250%</option>
+                        <option value="3">300%</option>
+                    </select>
+                    <button class="btn-icon btn-sm-zoom" id="previewZoomIn" title="확대 (+ / Ctrl+휠)">
+                        <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M8 3V13M3 8H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                    </button>
+                    <button class="btn-text btn-zoom-reset" id="previewZoomReset" title="창에 맞추기 (0)">맞춤</button>
+                </div>
                 <div class="modal-rotation-controls">
                     <button class="btn-icon" id="previewRotateCCW" title="반시계 90° 회전">
                         <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
@@ -1001,6 +1495,69 @@
         </div>
     </div>
 
+    <!-- Image Extractor Full-size Preview Modal -->
+    <div class="modal-overlay hidden" id="iePreviewModal" role="dialog" aria-modal="true" aria-labelledby="iePreviewTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title-group">
+                    <span class="inference-pill" id="iePreviewSourceBadge">일련번호</span>
+                    <input type="text" class="preview-name-input" id="iePreviewNameInput" title="저장할 파일명을 직접 수정할 수 있습니다" aria-label="저장할 파일명">
+                    <span class="sr-only" id="iePreviewTitle">이미지 미리보기</span>
+                </div>
+                <button type="button" class="btn-icon modal-close" id="iePreviewClose" title="닫기 (Esc)">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                        <path d="M5 5L15 15M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <button type="button" class="modal-nav modal-prev" id="iePreviewPrev" title="이전 항목 (←)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <path d="M15 6L9 12L15 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+                <div class="preview-canvas-wrap" id="iePreviewWrap">
+                    <img id="iePreviewImg" alt="미리보기 이미지" class="hidden">
+                    <div id="iePreviewFallbackCard" class="preview-fallback-card hidden">
+                        <div class="preview-fallback-ext" id="iePreviewFallbackExt">FILE</div>
+                        <p class="preview-fallback-msg" id="iePreviewFallbackMsg">브라우저에서 직접 렌더링할 수 없는 포맷입니다. 원본 파일 그대로 추출·다운로드할 수 있습니다.</p>
+                    </div>
+                </div>
+                <button type="button" class="modal-nav modal-next" id="iePreviewNext" title="다음 항목 (→)">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-footer">
+                <div class="modal-meta-block">
+                    <span class="modal-page-info" id="iePreviewIndexInfo">1 / 1</span>
+                    <span class="modal-tech-meta" id="iePreviewTechMeta">—</span>
+                </div>
+                <div class="modal-zoom-controls">
+                    <button type="button" class="btn-icon btn-sm-zoom" id="iePreviewZoomOut" title="축소">
+                        <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M3 8H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                    </button>
+                    <select class="select-sm" id="iePreviewZoomSelect">
+                        <option value="fit" selected>창 맞춤</option>
+                        <option value="width">너비 맞춤</option>
+                        <option value="0.5">50%</option>
+                        <option value="1">100%</option>
+                        <option value="1.5">150%</option>
+                        <option value="2">200%</option>
+                        <option value="3">300%</option>
+                    </select>
+                    <button type="button" class="btn-icon btn-sm-zoom" id="iePreviewZoomIn" title="확대">
+                        <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M8 3V13M3 8H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                    </button>
+                    <button type="button" class="btn-primary btn-sm-dl" id="iePreviewSingleDownloadBtn">
+                        이 파일 다운로드
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Loading overlay -->
     <div class="loading-overlay hidden" id="loadingOverlay">
         <div class="loading-content">
@@ -1009,6 +1566,7 @@
             <div class="progress-bar-wrap">
                 <div class="progress-bar" id="loadingProgress"></div>
             </div>
+            <button type="button" class="btn-loading-cancel hidden" id="loadingCancelBtn">작업 중지</button>
         </div>
     </div>
 
@@ -1016,5 +1574,8 @@
     <div class="toast-container" id="toastContainer"></div>
 
     <script src="app.js"></script>
+    <script src="session_manager.js"></script>
+    <script src="pdf_extractor.js"></script>
+    <script src="img_extract.js"></script>
 </body>
 </html>
